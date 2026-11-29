@@ -261,15 +261,19 @@ class TestCockpit(FmcgCommon):
         self.assertEqual(blocked, {'value': 3, 'prev': 2, 'delta_pct': 50.0})
 
     def test_calendar_receipts(self):
-        Exc = self.env['fmcg.sop.exception']
-        when = Exc._cockpit_month_start() + timedelta(days=10, hours=12)
+        # 18:30 UTC on the 15th is 01:30 on the 16th in Jakarta (UTC+7)
+        jakarta = self._create_user('fmcg_jakarta', ['sales_team.group_sale_salesman'])
+        jakarta.tz = 'Asia/Jakarta'
+        today = fields.Date.today()
         receipt = self.env['stock.picking'].create({
             'picking_type_id': self.env.ref('stock.picking_type_in').id,
             'location_id': self.suppliers.id, 'location_dest_id': self.stock_location.id,
-            'scheduled_date': when})
-        day = Exc._cockpit_local(when).strftime('%Y-%m-%d')
-        days = Exc.cockpit_data('month')['calendar']['days']
-        self.assertIn(receipt.id, days[day]['receipts'])
+            'scheduled_date': datetime(today.year, today.month, 15, 18, 30)})
+        days = self.env['fmcg.sop.exception'].with_user(jakarta).cockpit_data('month')[
+            'calendar']['days']
+        self.assertIn(receipt.id, days['%d-%02d-16' % (today.year, today.month)]['receipts'])
+        self.assertNotIn(receipt.id, days.get(
+            '%d-%02d-15' % (today.year, today.month), {}).get('receipts', []))
 
     def test_trend_counts(self):
         Exc = self.env['fmcg.sop.exception']
