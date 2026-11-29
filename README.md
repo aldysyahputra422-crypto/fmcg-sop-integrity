@@ -1,6 +1,72 @@
 # FMCG S&OP Integrity Controls for Odoo 18
 
-`fmcg_sop_integrity` is an Odoo 18 Community addon that turns Sales & Operations Planning policy into controls at the moment a transaction happens. A sales order that breaks margin or forecast policy cannot be confirmed. A delivery that breaks customer credit or shelf-life terms cannot be validated. Every block is written to an Exception Register, where it is requested, approved or rejected by the right role, with segregation of duties and a full audit trail. It reuses native Odoo flows (sales, stock, purchasing, accounting, product expiry) instead of building parallel screens, and it ships with 68 automated tests and East Java demo data.
+`fmcg_sop_integrity` is an Odoo 18 Community addon that turns Sales & Operations Planning policy into controls at the moment a transaction happens. A sales order that breaks margin or forecast policy cannot be confirmed. A delivery that breaks customer credit or shelf-life terms cannot be validated. Every block is written to an Exception Register, where it is requested, approved or rejected by the right role, with segregation of duties and a full audit trail. It reuses native Odoo flows (sales, stock, purchasing, accounting, product expiry) instead of building parallel screens, and it ships with an executive cockpit, a rule-based Copilot, 118 automated tests and East Java demo data.
+
+## Cockpit & Copilot
+
+The module adds an executive **S&OP Control Cockpit** (an OWL client action under **FMCG S&OP Control > Cockpit**). It states, in Rupiah, what the controls held back this month. Every card, KPI and calendar day opens the real Odoo records behind the number. Beside it sits the **S&OP Copilot**, an iMessage-style panel that answers a fixed set of questions from live data.
+
+![Cockpit overview](docs/img/cockpit-overview.png)
+![Copilot panel](docs/img/cockpit-copilot.png)
+![Calendar and funnel](docs/img/cockpit-bottom.png)
+
+Demo video script (Indonesian voice-over): [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Sources behind the design: [docs/RESEARCH_FOUNDATION.md](docs/RESEARCH_FOUNDATION.md).
+
+### Rupiah protected and working capital at risk
+
+Rupiah protected is the sum of four parts, computed for the selected period (this month, or the last 30 days). Each part lists the records it was built from.
+
+| Part | Definition |
+|---|---|
+| Margin gap vs 8% floor | For each blocked margin or zero-cost sales order: `max(0, 8% x untaxed amount - margin)` |
+| Forecast excess at cost | For each forecast block: `(measured quantity - threshold) x product standard cost` |
+| Credit exposure held | Value of the delivery lines held for overdue or credit, at the sales-order price (cost if there is no order line) |
+| Shelf-life chargeback avoided | Value, at cost, of the short-dated lines on deliveries blocked by the shelf-life hold |
+
+**Working capital at risk** (a snapshot of now, not a period total) is the overdue receivables of all customers plus the on-hand stock at cost of lots that expire within 30 days. It is a count of cash that is stuck or threatened. It is not a cash conversion cycle.
+
+### Dynamic safety stock
+
+Per storable product with a vendor, on `product.template`:
+
+```
+SS  = z * sqrt( L * sigma_d^2  +  dbar^2 * sigma_L^2 )
+ROP = dbar * L + SS
+```
+
+| Symbol | Meaning | Unit | Source |
+|---|---|---|---|
+| dbar, sigma_d | Mean and sample standard deviation of daily customer deliveries, zero-filled, last 84 days | units/day | Done stock moves to customer locations |
+| L | Lead time | days | Vendor's measured mean if it has receipts, otherwise the promised delay |
+| sigma_L | Standard deviation of lead time | days | Square root of the Welford variance of vendor receipts |
+| z | Service factor, default 1.65 (95% cycle service level) | none | System parameter `fmcg_sop_integrity.service_level_z` |
+
+A product with on-hand stock below its reorder point is flagged as a safety-stock alert. The result is a **recommendation**. The button "Apply to reorder rule" (stock manager only) writes it into the product's reorder rule. Nothing changes a reorder rule automatically.
+
+### What the Copilot can answer
+
+It is a **rule-based query assistant over live ORM data. There is no LLM, and no data leaves the server.** It matches the question against a fixed list of intents (Indonesian and English keywords) and runs a fixed query under the current user's rights. It is not AI, and it cannot answer outside this list.
+
+- Berapa margin & piutang yang ditahan bulan ini?
+- Batch mana yang hampir expired?
+- Vendor mana paling sering telat?
+- Audit order S00790 (or a delivery such as WH/OUT/00012)
+- Pelanggan mana yang piutangnya overdue?
+- Approval apa yang masih menunggu?
+- Produk mana yang di bawah safety stock?
+- Berapa modal kerja yang berisiko?
+
+Anything else gets "Belum bisa menjawab itu" and the list above. The conversation is not stored.
+
+### Limits of the cockpit and Copilot
+
+- The calendar opens on the current month. On the day the demo was generated (2026-11-30) that month had no events, so the demo uses the next-month button.
+- The demo history is generated relative to the day it was loaded. Lots expire and receipts arrive a fixed number of days later, so dates drift and the scenarios go stale after about 90 days. The generator is idempotent per database. See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) to regenerate.
+- Safety stock is a recommendation based on 84 days of history and a normal approximation. It will be off for short histories, skewed demand or new products.
+- The Copilot answers a fixed set of question types. Wording outside them may fall back to the help list.
+- Cockpit and Copilot read aggregates with `sudo()` so sales users can see them. Those reads are read-only.
+- The exception trend chart only has data for months in which register rows exist (demo rows exist for the current month only).
+- The cockpit has no JavaScript unit tests. Python tests check the engines, the payload and that the asset bundle compiles. The calendar month buttons were only syntax-checked and covered by the payload test, not clicked through in a browser at the time of writing.
 
 ## Problem and control
 
@@ -109,13 +175,13 @@ Install into a new database:
 venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -i fmcg_sop_integrity --stop-after-init
 ```
 
-Run the test suite (68 tests):
+Run the test suite (118 tests):
 
 ```sh
 venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -u fmcg_sop_integrity --test-tags /fmcg_sop_integrity --http-port 8070 --stop-after-init
 ```
 
-Expected summary: `0 failed, 0 error(s) of 68 tests`.
+Expected summary: `0 failed, 0 error(s) of 118 tests`.
 
 **Loading the demo data.**
 - A database created with demo data loads the demo file through the manifest's `demo` key on install. This path is not tested on a fresh install (see limitations).
@@ -140,7 +206,7 @@ PY
 - **Sudo, read-only where it matters.** Warehouse users cannot read invoices or receivables, so the holds read them with `sudo()`. Register writes also run under `sudo()`, but only after explicit permission checks on the requester, the approver and the document.
 - **Timezone.** Month boundaries and "today" use the user's timezone (Asia/Jakarta in the demo), converted to UTC for stored datetimes.
 - **Lead time.** Each receipt is one sample. The mean and variance are updated with Welford's method, and the vendor's native `delay` is set to the mean rounded half up. Receipts of a vendor return are excluded.
-- **Tests.** 68 `TransactionCase` tests across six files cover every rule, the register, the approval rules and the views. Blocked actions are asserted with a helper that keeps the register row visible.
+- **Tests.** 118 tests (`TransactionCase` and HTTP asset checks) cover every rule, the register, the approval rules, the views, the cockpit and Copilot engines, the safety-stock math and the demo generator. Blocked actions are asserted with a helper that keeps the register row visible.
 
 ## Known limitations
 
@@ -164,7 +230,7 @@ PY
 
 ## References
 
-Checked against the publisher page and full-text PDF on 2026-11-29. Each line says what the source actually shows, so the figures are not stretched beyond their scope.
+Four bullwhip and expiry references are listed here. The full list (8 sources, with what each shows and where it is used in the module) is in [docs/RESEARCH_FOUNDATION.md](docs/RESEARCH_FOUNDATION.md). The first four were checked against the publisher page and full-text PDF on 2026-11-29; the safety-stock, perishable and working-capital sources were checked against their publisher pages on 2026-11-30. Each line says what the source actually shows, so the figures are not stretched beyond their scope.
 
 1. **Bidari, A. P., Robbani, I., Yulvania, F., & Setiafindari, W. (2025).** Analisis Variabilitas Permintaan dan Bullwhip Effect dalam Rantai Pasok Sayur Organik: Implikasi bagi Manajemen Persediaan. *Jurnal Teknologi dan Manajemen Industri Terapan (JTMIT)*, 4(I), 52–62. https://doi.org/10.55826/jtmit.v4iI.414
    Case study of an organic-vegetable supply chain: bullwhip effect of **25% at distributor** and 11% at retailer level, driven by over-ordering to hedge spoilage. → motivates the forecast cap.
