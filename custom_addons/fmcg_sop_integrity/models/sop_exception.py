@@ -1,7 +1,17 @@
-from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
 
 OPEN_STATES = ('blocked', 'requested')
+
+# Group allowed to approve each rule; False means the rule can never be overridden.
+RULE_GROUPS = {
+    'margin': 'sales_team.group_sale_manager',
+    'zero_cost': 'sales_team.group_sale_manager',
+    'forecast': 'sales_team.group_sale_manager',
+    'overdue': 'account.group_account_manager',
+    'credit': 'account.group_account_manager',
+    'shelf_life': False,
+}
 
 
 class FmcgSopException(models.Model):
@@ -91,3 +101,52 @@ class FmcgSopException(models.Model):
             return
         self._log_failures(record, failures)
         raise UserError("\n".join(f['message'] for f in failures))
+
+    def action_request_override(self):
+        for rec in self:
+            if rec.state != 'blocked':
+                raise UserError(_("Only a blocked exception can be sent for approval."))
+            if not RULE_GROUPS[rec.rule]:
+                raise UserError(_("The %s rule cannot be overridden.", rec.rule))
+            rec.env[rec.res_model].browse(rec.res_id).check_access('write')
+            rec.sudo().write({'state': 'requested', 'requested_by': rec.env.uid})
+            rec.sudo().message_post(body=_("Override requested by %s.", rec.env.user.name))
+        return True
+
+    def _check_decider(self):
+        """Group per rule, state `requested`, and decider != requester."""
+        self.ensure_one()
+        group = RULE_GROUPS[self.rule]
+        if not group:
+            raise UserError(_("The %s rule cannot be overridden.", self.rule))
+        if not self.env.user.has_group(group):
+            raise AccessError(_("You are not allowed to decide this exception."))
+        if self.state != 'requested':
+            raise UserError(_("Only an exception with a requested override can be decided."))
+        if self.env.user == self.requested_by:
+            raise UserError(_("Requester cannot approve their own exception"))
+
+    def _decide(self, state):
+        for rec in self:
+            rec._check_decider()
+            rec.sudo().write({
+                'state': state,
+                'approved_by': rec.env.uid,
+                'approved_on': fields.Datetime.now(),
+            })
+            rec.sudo().message_post(body=_("Override %(state)s by %(user)s.",
+                                           state=state, user=rec.env.user.name))
+
+    def action_approve(self):
+        self._decide('approved')
+        for rec in self:
+            doc = rec.env[rec.res_model].sudo().browse(rec.res_id)
+            if rec.res_model == 'sale.order':
+                doc.is_sop_manager_approved = True
+            elif rec.res_model == 'stock.picking':
+                doc.fmcg_credit_released = True
+        return True
+
+    def action_reject(self):
+        self._decide('rejected')
+        return True
