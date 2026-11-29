@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Fictional East Java FMCG demo scenarios. Dates are relative to the load day. -->
+
+    <!-- ============ Demo users (local demo only: password "demo") ============ -->
+    <record id="demo_user_sales" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Sari (Sales)</field>
+        <field name="login">sales.demo</field>
+        <field name="password">demo</field>
+        <field name="email">sales.demo@example.com</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[Command.set([
+            ref('base.group_user'), ref('sales_team.group_sale_salesman'),
+            ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="demo_user_sales_manager" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Budi (Sales Manager)</field>
+        <field name="login">salesmgr.demo</field>
+        <field name="password">demo</field>
+        <field name="email">salesmgr.demo@example.com</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[Command.set([
+            ref('base.group_user'), ref('sales_team.group_sale_manager')])]"/>
+    </record>
+    <record id="demo_user_finance_manager" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Rina (Finance Manager)</field>
+        <field name="login">finance.demo</field>
+        <field name="password">demo</field>
+        <field name="email">finance.demo@example.com</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[Command.set([
+            ref('base.group_user'), ref('account.group_account_manager')])]"/>
+    </record>
+
+    <!-- ============ Products ============ -->
+    <record id="demo_categ_perishables" model="product.category">
+        <field name="name">FMCG Perishables</field>
+        <field name="parent_id" ref="product.product_category_all"/>
+        <field name="removal_strategy_id" ref="product_expiry.removal_fefo"/>
+    </record>
+
+    <record id="demo_product_uht" model="product.product">
+        <field name="name">UHT Milk 200 ml</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="categ_id" ref="demo_categ_perishables"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="uom_po_id" ref="uom.product_uom_unit"/>
+        <field name="sale_ok" eval="True"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="standard_price">3000</field>
+        <field name="list_price">4000</field>
+        <field name="fmcg_forecast_cap">500</field>
+    </record>
+    <record id="demo_product_yogurt" model="product.product">
+        <field name="name">Chilled Yogurt 150 g</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="categ_id" ref="demo_categ_perishables"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="uom_po_id" ref="uom.product_uom_unit"/>
+        <field name="sale_ok" eval="True"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="standard_price">5500</field>
+        <field name="list_price">7500</field>
+        <field name="fmcg_forecast_cap">300</field>
+    </record>
+    <record id="demo_product_icecream" model="product.product">
+        <field name="name">Ice Cream Cup 100 ml</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="tracking">lot</field>
+        <field name="use_expiration_date" eval="True"/>
+        <field name="categ_id" ref="demo_categ_perishables"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="uom_po_id" ref="uom.product_uom_unit"/>
+        <field name="sale_ok" eval="True"/>
+        <field name="purchase_ok" eval="True"/>
+        <field name="standard_price">4000</field>
+        <field name="list_price">6000</field>
+        <field name="fmcg_forecast_cap">400</field>
+    </record>
+
+    <!-- ============ Vendors ============ -->
+    <record id="demo_vendor_kud" model="res.partner">
+        <field name="name">KUD Susu Sejahtera Pasuruan</field>
+        <field name="is_company" eval="True"/>
+        <field name="city">Pasuruan</field>
+        <field name="state_id" ref="base.state_id_ji"/>
+        <field name="country_id" ref="base.id"/>
+        <field name="tz">Asia/Jakarta</field>
+    </record>
+    <record id="demo_vendor_kemasan" model="res.partner">
+        <field name="name">PT Kemasan Prima Sidoarjo</field>
+        <field name="is_company" eval="True"/>
+        <field name="city">Sidoarjo</field>
+        <field name="state_id" ref="base.state_id_ji"/>
+        <field name="country_id" ref="base.id"/>
+        <field name="tz">Asia/Jakarta</field>
+    </record>
+
+    <record id="demo_seller_kud_uht" model="product.supplierinfo">
+        <field name="partner_id" ref="demo_vendor_kud"/>
+        <field name="product_tmpl_id" model="product.template" search="[('name','=','UHT Milk 200 ml')]"/>
+        <field name="price">3000</field>
+        <field name="delay">7</field>
+        <field name="fmcg_delivery_count">4</field>
+        <field name="fmcg_actual_lead_time">6.5</field>
+        <field name="fmcg_lead_time_variance">2.25</field>
+    </record>
+    <record id="demo_seller_kud_yogurt" model="product.supplierinfo">
+        <field name="partner_id" ref="demo_vendor_kud"/>
+        <field name="product_tmpl_id" model="product.template" search="[('name','=','Chilled Yogurt 150 g')]"/>
+        <field name="price">5500</field>
+        <field name="delay">7</field>
+        <field name="fmcg_delivery_count">4</field>
+        <field name="fmcg_actual_lead_time">6.5</field>
+        <field name="fmcg_lead_time_variance">2.25</field>
+    </record>
+    <record id="demo_seller_kemasan_icecream" model="product.supplierinfo">
+        <field name="partner_id" ref="demo_vendor_kemasan"/>
+        <field name="product_tmpl_id" model="product.template" search="[('name','=','Ice Cream Cup 100 ml')]"/>
+        <field name="price">4000</field>
+        <field name="delay">7</field>
+        <field name="fmcg_delivery_count">4</field>
+        <field name="fmcg_actual_lead_time">6.5</field>
+        <field name="fmcg_lead_time_variance">2.25</field>
+    </record>
+
+    <!-- ============ Customers ============ -->
+    <record id="demo_tag_modern_trade" model="res.partner.category">
+        <field name="name">Modern Trade</field>
+    </record>
+    <record id="demo_tag_general_trade" model="res.partner.category">
+        <field name="name">General Trade</field>
+    </record>
+
+    <record id="demo_customer_minimarket" model="res.partner">
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="name">PT Minimarket Nusantara Surabaya</field>
+        <field name="is_company" eval="True"/>
+        <field name="city">Surabaya</field>
+        <field name="state_id" ref="base.state_id_ji"/>
+        <field name="country_id" ref="base.id"/>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="category_id" eval="[Command.set([ref('demo_tag_modern_trade')])]"/>
+        <field name="fmcg_min_shelf_life_days">30</field>
+        <field name="use_partner_credit_limit" eval="True"/>
+        <field name="credit_limit">50000000</field>
+    </record>
+    <record id="demo_customer_grosir" model="res.partner">
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="name">UD Grosir Arjuna Malang</field>
+        <field name="is_company" eval="True"/>
+        <field name="city">Malang</field>
+        <field name="state_id" ref="base.state_id_ji"/>
+        <field name="country_id" ref="base.id"/>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="category_id" eval="[Command.set([ref('demo_tag_general_trade')])]"/>
+        <field name="fmcg_min_shelf_life_days">7</field>
+    </record>
+
+    <!-- ============ Stock: healthy lots and the near-expiry lot ============ -->
+    <record id="demo_lot_uht_ok" model="stock.lot">
+        <field name="name">UHT-OK</field>
+        <field name="product_id" ref="demo_product_uht"/>
+        <field name="expiration_date" eval="(DateTime.now() + relativedelta(days=120)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_lot_icecream_ok" model="stock.lot">
+        <field name="name">ICE-OK</field>
+        <field name="product_id" ref="demo_product_icecream"/>
+        <field name="expiration_date" eval="(DateTime.now() + relativedelta(days=120)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_lot_yogurt_ok" model="stock.lot">
+        <field name="name">YOG-OK</field>
+        <field name="product_id" ref="demo_product_yogurt"/>
+        <field name="expiration_date" eval="(DateTime.now() + relativedelta(days=120)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_lot_yogurt_near" model="stock.lot">
+        <field name="name">YOG-NEAR</field>
+        <field name="product_id" ref="demo_product_yogurt"/>
+        <field name="expiration_date" eval="(DateTime.now() + relativedelta(days=10)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+
+    <record id="demo_quant_uht_ok" model="stock.quant" context="{'inventory_mode': True}">
+        <field name="product_id" ref="demo_product_uht"/>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+        <field name="lot_id" ref="demo_lot_uht_ok"/>
+        <field name="inventory_quantity">2000</field>
+    </record>
+    <record id="demo_quant_icecream_ok" model="stock.quant" context="{'inventory_mode': True}">
+        <field name="product_id" ref="demo_product_icecream"/>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+        <field name="lot_id" ref="demo_lot_icecream_ok"/>
+        <field name="inventory_quantity">1000</field>
+    </record>
+    <record id="demo_quant_yogurt_near" model="stock.quant" context="{'inventory_mode': True}">
+        <field name="product_id" ref="demo_product_yogurt"/>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+        <field name="lot_id" ref="demo_lot_yogurt_near"/>
+        <field name="inventory_quantity">50</field>
+    </record>
+    <record id="demo_quant_yogurt_ok" model="stock.quant" context="{'inventory_mode': True}">
+        <field name="product_id" ref="demo_product_yogurt"/>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+        <field name="lot_id" ref="demo_lot_yogurt_ok"/>
+        <field name="inventory_quantity">500</field>
+    </record>
+    <function model="stock.quant" name="action_apply_inventory">
+        <value eval="[ref('demo_quant_uht_ok'), ref('demo_quant_icecream_ok'), ref('demo_quant_yogurt_near'), ref('demo_quant_yogurt_ok')]"/>
+    </function>
+
+    <!-- ============ Scenario 1: overdue invoice (UD Grosir Arjuna) ============ -->
+    <record id="demo_invoice_overdue" model="account.move">
+        <field name="move_type">out_invoice</field>
+        <field name="partner_id" ref="demo_customer_grosir"/>
+        <field name="invoice_date" eval="(DateTime.today() - relativedelta(days=30)).strftime('%Y-%m-%d')"/>
+        <field name="invoice_date_due" eval="(DateTime.today() - relativedelta(days=30)).strftime('%Y-%m-%d')"/>
+        <field name="invoice_line_ids" eval="[Command.create({
+            'product_id': ref('demo_product_uht'),
+            'quantity': 1000,
+            'price_unit': 4000,
+        })]"/>
+    </record>
+    <function model="account.move" name="action_post">
+        <value eval="[ref('demo_invoice_overdue')]"/>
+    </function>
+
+    <!-- ============ Scenarios 2-3: draft sales orders ============ -->
+    <record id="demo_so_low_margin" model="sale.order">
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="partner_id" ref="demo_customer_minimarket"/>
+        <field name="order_line" eval="[Command.create({
+            'product_id': ref('demo_product_yogurt'),
+            'product_uom_qty': 100,
+            'price_unit': 5800,
+        })]"/>
+    </record>
+    <record id="demo_so_over_forecast" model="sale.order">
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="partner_id" ref="demo_customer_minimarket"/>
+        <field name="order_line" eval="[Command.create({
+            'product_id': ref('demo_product_uht'),
+            'product_uom_qty': 800,
+            'price_unit': 4000,
+        })]"/>
+    </record>
+
+    <!-- ============ Scenarios 4-5: deliveries ============ -->
+    <!-- Near-expiry lot to the 30-day SLA customer: blocked by the shelf-life hold -->
+    <record id="demo_delivery_near_expiry" model="stock.picking">
+        <field name="picking_type_id" ref="stock.picking_type_out"/>
+        <field name="partner_id" ref="demo_customer_minimarket"/>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+        <field name="location_dest_id" ref="stock.stock_location_customers"/>
+        <field name="move_ids" eval="[Command.create({
+            'name': 'Chilled Yogurt 150 g',
+            'product_id': ref('demo_product_yogurt'),
+            'product_uom_qty': 10,
+            'location_id': ref('stock.stock_location_stock'),
+            'location_dest_id': ref('stock.stock_location_customers'),
+        })]"/>
+    </record>
+    <!-- Healthy goods to the overdue customer: blocked by the overdue-invoice hold -->
+    <record id="demo_delivery_overdue" model="stock.picking">
+        <field name="picking_type_id" ref="stock.picking_type_out"/>
+        <field name="partner_id" ref="demo_customer_grosir"/>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+        <field name="location_dest_id" ref="stock.stock_location_customers"/>
+        <field name="move_ids" eval="[Command.create({
+            'name': 'UHT Milk 200 ml',
+            'product_id': ref('demo_product_uht'),
+            'product_uom_qty': 20,
+            'location_id': ref('stock.stock_location_stock'),
+            'location_dest_id': ref('stock.stock_location_customers'),
+        })]"/>
+    </record>
+    <function model="stock.picking" name="action_confirm">
+        <value eval="[ref('demo_delivery_near_expiry'), ref('demo_delivery_overdue')]"/>
+    </function>
+    <function model="stock.picking" name="action_assign">
+        <value eval="[ref('demo_delivery_near_expiry'), ref('demo_delivery_overdue')]"/>
+    </function>
+</odoo>

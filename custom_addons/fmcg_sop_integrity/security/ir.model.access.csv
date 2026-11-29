@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_fmcg_sop_exception_user,fmcg.sop.exception user,model_fmcg_sop_exception,base.group_user,1,0,0,0
+access_fmcg_sop_exception_system,fmcg.sop.exception system,model_fmcg_sop_exception,base.group_system,1,1,1,1
