@@ -1,4 +1,5 @@
 from . import test_cockpit
+from . import test_copilot
 from . import test_delivery_holds
 from . import test_exception_register
 from . import test_lead_time

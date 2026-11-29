@@ -65,6 +65,13 @@ class FmcgSopException(models.Model):
                 out.append(initials)
         return out[:4]
 
+    @api.model
+    def _cockpit_near_expiry_lots(self):
+        """On-hand lots expiring within the near-expiry window (already expired included)."""
+        return self.env['stock.lot'].sudo().search([
+            ('expiration_date', '<=', fields.Datetime.now() + timedelta(days=NEAR_EXPIRY_DAYS)),
+            ('product_qty', '>', 0)])
+
     # ---- money engine ----------------------------------------------------------------
 
     @api.model
@@ -123,9 +130,7 @@ class FmcgSopException(models.Model):
         # working capital at risk, now
         partners = self.env['res.partner'].sudo().search([('fmcg_overdue_amount', '>', 0)])
         overdue = sum(partners.mapped('fmcg_overdue_amount'))
-        lots = self.env['stock.lot'].sudo().search([
-            ('expiration_date', '<=', fields.Datetime.now() + timedelta(days=NEAR_EXPIRY_DAYS)),
-            ('product_qty', '>', 0)])
+        lots = self._cockpit_near_expiry_lots()
         near_expiry = sum(lot.product_qty * lot.product_id.standard_price for lot in lots)
 
         return {
