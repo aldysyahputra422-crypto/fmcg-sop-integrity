@@ -164,6 +164,15 @@ PY
 
 ## References
 
-The brief cited JTMIT (2025/2026), Jurnal Simetris (494-paper review, 2026) and Jurnal Ilmiah Teknik Industri Untar (bullwhip, cost and waste figures). None has been verified with a DOI or URL, so none is cited here as evidence.
+Checked against the publisher page and full-text PDF on 2026-11-29. Each line says what the source actually shows, so the figures are not stretched beyond their scope.
 
-Verified references (DOI/URL): to be added.
+1. **Bidari, A. P., Robbani, I., Yulvania, F., & Setiafindari, W. (2025).** Analisis Variabilitas Permintaan dan Bullwhip Effect dalam Rantai Pasok Sayur Organik: Implikasi bagi Manajemen Persediaan. *Jurnal Teknologi dan Manajemen Industri Terapan (JTMIT)*, 4(I), 52–62. https://doi.org/10.55826/jtmit.v4iI.414
+   Case study of an organic-vegetable supply chain: bullwhip effect of **25% at distributor** and 11% at retailer level, driven by over-ordering to hedge spoilage. → motivates the forecast cap.
+2. **Al-khazan, B. A. A. Y. A., & Mansur, A. (2026).** Simulation-Based Analysis of the Bullwhip Effect in a Multi-Echelon Bottled Water Supply Chain. *JTMIT*, 5(4), 1872–1878. https://doi.org/10.55826/jtmit.v5i4.1980
+   Simulation of a *hypothetical* three-echelon chain (1,000 replications): cumulative distributor-to-customer variability ratio **5.175** (95% interval 4.570–5.936). The authors state it models policy behaviour, not a real company.
+3. **Ghania, A., Permana, T., & Okitasari, H. (2026).** Bullwhip Effect in Logistics: Bibliometric Analysis and Multi-Criteria Decision-Making Approaches. *Simetris: Jurnal Teknik Mesin, Industri, Elektro dan Ilmu Komputer*, 17(1), 305–327. https://doi.org/10.24176/simet.v17i1.16723
+   Review of **494 articles** (from 1,081, period 2020–2025) plus fuzzy-AHP expert ranking: policy & coordination is the top mitigation priority, then inventory management, information sharing (VMI) and demand forecasting. → supports enforcing policy inside the ERP.
+4. **Zahira, A. D., & Setyawan, E. B. (2025).** Implementasi Model Persediaan Multi-Item Probabilistik Berbasis Kadaluwarsa untuk Menurunkan Total Biaya pada Industri FMCG. *Jurnal Ilmiah Teknik Industri (Universitas Tarumanagara)*, 13(3), 163–174. https://doi.org/10.24912/jitiuntar.v13i3.37281
+   Numerical study, 7 FMCG products over 12 months: total inventory cost **−71%** (Rp200,928,000 → Rp58,220,000) and **expiration cost −100%** (Rp25,773,000 → Rp0) versus the initial condition. → motivates expiry-aware stock control and the shelf-life hold.
+
+Not cited: practitioner discussions about "shadow spreadsheets" (r/ERP, r/supplychain, r/logistics) are anecdotal and are not used as evidence.

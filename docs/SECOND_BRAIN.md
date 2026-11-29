@@ -89,7 +89,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 
 ## Research references
 
-Pending: only verified citations (DOI/URL) go here. Unverified figures from the brief are NOT cited as evidence: JTMIT (2025/2026), Jurnal Simetris (494-paper review, 2026), Jurnal Ilmiah Teknik Industri Untar (bullwhip, cost and waste figures). README "References" says the same. Verified references: none yet.
+Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT doi:10.55826/jtmit.v4iI.414 (25% distributor / 11% retailer, organic veg case); Al-khazan & Mansur 2026 JTMIT doi:10.55826/jtmit.v5i4.1980 (5.175 cumulative ratio, hypothetical simulation); Ghania et al. 2026 Simetris doi:10.24176/simet.v17i1.16723 (494 of 1,081 articles, 2020-2025, F-AHP); Zahira & Setyawan 2025 JITI Untar doi:10.24912/jitiuntar.v13i3.37281 (total cost -71%, expiration cost -100%, 7 products/12 months). Reddit practitioner claims: not cited. See README References.
 
 ## Next steps
 
