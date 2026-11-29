@@ -2,6 +2,36 @@
 <odoo noupdate="1">
     <!-- Fictional East Java FMCG demo scenarios. Dates are relative to the load day. -->
 
+    <!-- ============ Demo users (local demo only: password "demo") ============ -->
+    <record id="demo_user_sales" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Sari (Sales)</field>
+        <field name="login">sales.demo</field>
+        <field name="password">demo</field>
+        <field name="email">sales.demo@example.com</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[Command.set([
+            ref('base.group_user'), ref('sales_team.group_sale_salesman'),
+            ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="demo_user_sales_manager" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Budi (Sales Manager)</field>
+        <field name="login">salesmgr.demo</field>
+        <field name="password">demo</field>
+        <field name="email">salesmgr.demo@example.com</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[Command.set([
+            ref('base.group_user'), ref('sales_team.group_sale_manager')])]"/>
+    </record>
+    <record id="demo_user_finance_manager" model="res.users" context="{'no_reset_password': True}">
+        <field name="name">Rina (Finance Manager)</field>
+        <field name="login">finance.demo</field>
+        <field name="password">demo</field>
+        <field name="email">finance.demo@example.com</field>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="groups_id" eval="[Command.set([
+            ref('base.group_user'), ref('account.group_account_manager')])]"/>
+    </record>
+
     <!-- ============ Products ============ -->
     <record id="demo_categ_perishables" model="product.category">
         <field name="name">FMCG Perishables</field>

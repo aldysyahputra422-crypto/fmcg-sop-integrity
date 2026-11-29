@@ -1,3 +1,5 @@
+from odoo.exceptions import AccessError
+
 from .common import FmcgCommon
 
 
@@ -99,3 +101,21 @@ class TestDeliveryHolds(FmcgCommon):
         row = self._exceptions(picking)
         self.assertFalse(row.partner_id)
         self.assertEqual(row.threshold, 30)
+
+    def test_internal_transfer_to_customer_held(self):
+        picking = self._delivery(
+            self.customer_mt, self._lot(10),
+            picking_type=self.env.ref('stock.picking_type_internal'))
+        self.assertEqual(self._blocked_rules(picking), {'shelf_life'})
+
+    def test_stock_user_cannot_release_credit(self):
+        picking = self._delivery(self.customer_mt, self._lot(60))
+        with self.assertRaises(AccessError):
+            picking.with_user(self.stock_user).write({'fmcg_credit_released': True})
+        with self.assertRaises(AccessError):
+            self.env['stock.picking'].with_user(self.stock_user).create({
+                'picking_type_id': self.picking_type_out.id,
+                'location_id': self.stock_location.id,
+                'location_dest_id': self.customers.id,
+                'fmcg_credit_released': True})
+        self.assertFalse(picking.fmcg_credit_released)

@@ -1,5 +1,5 @@
-from odoo import _, fields, models
-from odoo.exceptions import UserError
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
 
@@ -11,11 +11,25 @@ class StockPicking(models.Model):
         help="Set when an accounting manager approved this delivery past the credit and "
              "overdue holds. Shelf-life holds still apply.")
 
+    def _check_credit_release_right(self, vals):
+        # only the register approval path (sudo) may release the credit and overdue holds
+        if vals.get('fmcg_credit_released') and not self.env.su:
+            raise AccessError(_("The credit release is set by an approved S&OP exception only."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._check_credit_release_right(vals)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._check_credit_release_right(vals)
+        return super().write(vals)
+
     def button_validate(self):
         messages = []
-        for picking in self.filtered(
-                lambda p: p.picking_type_code == 'outgoing'
-                and p.location_dest_id.usage == 'customer'):
+        # any transfer ending at a customer is held; vendor returns (to a supplier) never are
+        for picking in self.filtered(lambda p: p.location_dest_id.usage == 'customer'):
             failures = picking._fmcg_delivery_failures()
             if failures:
                 self.env['fmcg.sop.exception']._log_failures(picking, failures)

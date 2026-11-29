@@ -22,8 +22,12 @@ class SaleOrder(models.Model):
 
     def action_confirm(self):
         messages = []
-        for order in self.filtered(lambda o: not o.is_sop_manager_approved):
-            failures = order._fmcg_sop_failures()
+        pending = defaultdict(float)  # forecast qty of the orders of this batch, per customer+product
+        for order in self:
+            if order.is_sop_manager_approved:
+                order._fmcg_add_pending(pending, order._fmcg_lines())
+                continue
+            failures = order._fmcg_sop_failures(pending)
             if failures:
                 self.env['fmcg.sop.exception']._log_failures(order, failures)
                 messages += [f['message'] for f in failures]
@@ -32,9 +36,9 @@ class SaleOrder(models.Model):
         return super().action_confirm()
 
     def _check_sop_approval_right(self, vals):
-        if vals.get('is_sop_manager_approved') and not self.env.su \
-                and not self.env.user.has_group('sales_team.group_sale_manager'):
-            raise AccessError(_("Only a sales manager can approve an order past the S&OP guard."))
+        # only the register approval path (sudo) may set the flag
+        if vals.get('is_sop_manager_approved') and not self.env.su:
+            raise AccessError(_("An order is approved past the S&OP guard through an approved exception only."))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -46,7 +50,10 @@ class SaleOrder(models.Model):
         self._check_sop_approval_right(vals)
         if 'order_line' in vals:
             vals = dict(vals, is_sop_manager_approved=vals.get('is_sop_manager_approved', False))
-        return super().write(vals)
+        res = super().write(vals)
+        if vals.keys() & {'partner_id', 'pricelist_id'}:
+            self._fmcg_reset_approval()
+        return res
 
     def _fmcg_reset_approval(self):
         open_orders = self.filtered(lambda o: o.state in ('draft', 'sent'))
@@ -58,12 +65,17 @@ class SaleOrder(models.Model):
         if orders:
             orders.sudo().write({'is_sop_manager_approved': False})
 
-    def _fmcg_sop_failures(self):
+    def _fmcg_lines(self):
+        return self.order_line.filtered(lambda l: not l.display_type and l.product_id)
+
+    def _fmcg_sop_failures(self, pending=None):
         """Return the list of S&OP rule failures (register row dicts) for this order."""
         self.ensure_one()
+        if pending is None:
+            pending = defaultdict(float)
         failures = []
         partner = self.partner_id.id
-        lines = self.order_line.filtered(lambda l: not l.display_type and l.product_id)
+        lines = self._fmcg_lines()
 
         if lines and float_compare(self.margin_percent, MIN_MARGIN, precision_digits=4) < 0:
             failures.append({
@@ -84,10 +96,23 @@ class SaleOrder(models.Model):
                                  order=self.name, product=line.product_id.display_name),
                 })
 
-        failures += self._fmcg_forecast_failures(lines)
+        failures += self._fmcg_forecast_failures(lines, pending)
         return failures
 
-    def _fmcg_forecast_failures(self, lines):
+    def _fmcg_forecast_qty(self, lines):
+        qty = defaultdict(float)
+        for line in lines:
+            product = line.product_id
+            if product.fmcg_forecast_cap > 0:
+                qty[product] += line.product_uom._compute_quantity(
+                    line.product_uom_qty, product.uom_id)
+        return qty
+
+    def _fmcg_add_pending(self, pending, lines):
+        for product, qty in self._fmcg_forecast_qty(lines).items():
+            pending[(self.partner_id.commercial_partner_id.id, product.id)] += qty
+
+    def _fmcg_forecast_failures(self, lines, pending):
         # calendar month in the user's timezone, as naive UTC bounds for date_order
         tz = pytz.timezone(self.env.user.tz or 'UTC')
         now_local = pytz.utc.localize(fields.Datetime.now()).astimezone(tz)
@@ -98,14 +123,10 @@ class SaleOrder(models.Model):
 
         start = to_utc(first)
         end = to_utc(first + relativedelta(months=1))
-        this_qty = defaultdict(float)
-        for line in lines:
-            product = line.product_id
-            if product.fmcg_forecast_cap > 0:
-                this_qty[product] += line.product_uom._compute_quantity(
-                    line.product_uom_qty, product.uom_id)
+        this_qty = self._fmcg_forecast_qty(lines)
         failures = []
         for product, qty in this_qty.items():
+            key = (self.partner_id.commercial_partner_id.id, product.id)
             confirmed = self.env['sale.order.line'].sudo().search([
                 ('product_id', '=', product.id),
                 ('state', '=', 'sale'),
@@ -114,7 +135,7 @@ class SaleOrder(models.Model):
                 ('order_id.date_order', '>=', start),
                 ('order_id.date_order', '<', end),
             ])
-            total = qty + sum(
+            total = qty + pending[key] + sum(
                 l.product_uom._compute_quantity(l.product_uom_qty, product.uom_id)
                 for l in confirmed)
             limit = product.fmcg_forecast_cap * FORECAST_FACTOR
@@ -127,13 +148,15 @@ class SaleOrder(models.Model):
                                  order=self.name, product=product.display_name,
                                  qty=total, limit=limit),
                 })
+        self._fmcg_add_pending(pending, lines)
         return failures
 
 
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
-    _SOP_WATCHED = ('product_id', 'product_uom_qty', 'product_uom', 'price_unit', 'discount')
+    _SOP_WATCHED = ('product_id', 'product_uom_qty', 'product_uom', 'price_unit', 'discount',
+                    'purchase_price')
 
     def _fmcg_reset_approval(self):
         self.order_id._fmcg_reset_approval()

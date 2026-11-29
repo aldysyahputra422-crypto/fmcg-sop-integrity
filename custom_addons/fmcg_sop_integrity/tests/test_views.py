@@ -4,6 +4,8 @@ from dateutil.relativedelta import relativedelta
 
 from odoo.tools.safe_eval import datetime as safe_datetime, safe_eval
 
+from odoo.tests import Form
+
 from .common import FmcgCommon
 
 ACTIONS = [
@@ -41,3 +43,9 @@ class TestViews(FmcgCommon):
         root = self.env.ref('fmcg_sop_integrity.menu_fmcg_sop_root')
         self.assertEqual(root.name, "FMCG S&OP Control")
         self.assertEqual(len(root.child_id), 5)
+
+    def test_new_partner_form_opens_and_saves(self):
+        self.assertEqual(self.env['res.partner'].new({'name': 'x'}).fmcg_overdue_amount, 0)
+        with Form(self.env['res.partner']) as form:
+            form.name = 'Brand New Customer'
+        self.assertEqual(form.record.fmcg_overdue_amount, 0)

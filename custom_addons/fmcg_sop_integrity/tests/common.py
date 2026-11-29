@@ -98,9 +98,9 @@ class FmcgCommon(TransactionCase):
             self.product_uht, self.stock_location, 10, lot_id=lot)
         return lot
 
-    def _delivery(self, partner, lot, qty=1, dest=None):
+    def _delivery(self, partner, lot, qty=1, dest=None, picking_type=None):
         picking = self.env['stock.picking'].create({
-            'picking_type_id': self.picking_type_out.id,
+            'picking_type_id': (picking_type or self.picking_type_out).id,
             'partner_id': partner.id,
             'location_id': self.stock_location.id,
             'location_dest_id': (dest or self.customers).id,

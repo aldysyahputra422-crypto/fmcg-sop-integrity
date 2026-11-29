@@ -17,7 +17,10 @@ class ResPartner(models.Model):
     def _fmcg_overdue_invoices(self):
         """Posted, unpaid customer invoices of this partner's commercial entity (and its
         contacts) overdue beyond its tolerance. Read with sudo: stock users cannot see invoices."""
-        commercial = self.commercial_partner_id
+        # an unsaved contact (form onchange) has no invoices: its commercial partner is a NewId
+        commercial = self.commercial_partner_id._origin
+        if not commercial:
+            return self.env['account.move']
         commercial.ensure_one()
         today = fields.Date.context_today(self)
         return self.env['account.move'].sudo().search([

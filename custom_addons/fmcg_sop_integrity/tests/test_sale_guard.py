@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from dateutil.relativedelta import relativedelta
 
 from freezegun import freeze_time
@@ -34,6 +36,15 @@ class TestSaleGuard(FmcgCommon):
         so.action_confirm()
         self.assertEqual(so.state, 'sale')
         return so
+
+    def _approve_via_register(self, so):
+        # blocked by the sale guard, requested by the salesman, approved by a manager
+        self._assert_blocked(so.action_confirm)
+        rows = self._exceptions(so)
+        rows[0].with_user(self.salesman).action_request_override()
+        rows[0].with_user(self.sale_manager).action_approve()
+        self.assertTrue(so.is_sop_manager_approved)
+        return rows
 
     def _rules(self, so):
         return self._exceptions(so).mapped('rule')
@@ -112,9 +123,15 @@ class TestSaleGuard(FmcgCommon):
 
     def test_manager_approval_skips_guard(self):
         so = self._so(1, 3200)
-        so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
+        self._approve_via_register(so)
         so.action_confirm()
         self.assertEqual(so.state, 'sale')
+
+    def test_manager_direct_write_refused(self):
+        so = self._so(1, 3200)
+        with self.assertRaises(AccessError):
+            so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
+        self.assertFalse(so.is_sop_manager_approved)
 
     def test_salesman_cannot_self_approve(self):
         so = self._so(1, 3200)
@@ -124,8 +141,7 @@ class TestSaleGuard(FmcgCommon):
 
     def test_line_edit_resets_approval(self):
         so = self._so(1, 3200)
-        so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
-        self.assertTrue(so.is_sop_manager_approved)
+        self._approve_via_register(so)
         so.write({'order_line': [(1, so.order_line.id, {'product_uom_qty': 2})]})
         self.assertFalse(so.is_sop_manager_approved)
 
@@ -159,9 +175,39 @@ class TestSaleGuard(FmcgCommon):
 
     def test_direct_line_edit_resets_approval(self):
         so = self._so(1, 3200)
-        so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
+        self._approve_via_register(so)
         so.order_line.write({'price_unit': 4000})
         self.assertFalse(so.is_sop_manager_approved)
+
+    def test_partner_change_resets_approval(self):
+        so = self._so(1, 3200)
+        self._approve_via_register(so)
+        other = self.env['res.partner'].create({'name': 'Other Customer', 'is_company': True})
+        so.write({'partner_id': other.id})
+        self.assertFalse(so.is_sop_manager_approved)
+
+    def test_cost_change_resets_approval(self):
+        so = self._so(1, 3200)
+        self._approve_via_register(so)
+        so.order_line.write({'purchase_price': 2000})
+        self.assertFalse(so.is_sop_manager_approved)
+
+    def test_batch_confirm_sums_forecast_across_orders(self):
+        first = self._so(100, 4000)
+        second = self._so(100, 4000)
+        self._assert_blocked((first | second).action_confirm)
+        self.assertEqual((first | second).mapped('state'), ['draft', 'draft'])
+        self.assertEqual(self._rules(second), ['forecast'])
+        self.assertEqual(self._exceptions(second).measured_value, 200)
+        self.assertFalse(self._exceptions(first))
+
+    def test_logging_error_keeps_block_message(self):
+        so = self._so(1, 3200)
+        model = self.registry['fmcg.sop.exception']
+        with patch.object(model, 'create', side_effect=ValueError('boom')), \
+                self.assertLogs('odoo.addons.fmcg_sop_integrity.models.sop_exception', 'ERROR'):
+            msg = self._assert_blocked(so.action_confirm)
+        self.assertIn('margin 6.25% < 8.00%', msg)
 
     @freeze_time('2026-11-15 05:00:00')
     def test_forecast_month_bound_uses_user_tz(self):

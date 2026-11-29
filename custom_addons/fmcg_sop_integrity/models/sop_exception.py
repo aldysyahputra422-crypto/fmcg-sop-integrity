@@ -1,5 +1,9 @@
+import logging
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+
+_logger = logging.getLogger(__name__)
 
 # Document model each approvable rule belongs to.
 RULE_MODELS = {
@@ -79,28 +83,32 @@ class FmcgSopException(models.Model):
     @api.model
     def _log_failures(self, record, failures):
         """Write register rows on a fresh cursor so they survive the UserError rollback."""
-        with self.env.registry.cursor() as cr:
-            Exc = self.env(cr=cr, su=True)['fmcg.sop.exception']
-            for f in failures:
-                row = Exc.search([
-                    ('res_model', '=', record._name), ('res_id', '=', record.id),
-                    ('rule', '=', f['rule']), ('product_id', '=', f['product_id']),
-                    ('state', 'in', OPEN_STATES)], limit=1)
-                if row:
-                    row.write({
-                        'attempt_count': row.attempt_count + 1,
-                        'last_attempt': fields.Datetime.now(),
-                        'message': f['message'],
-                        'measured_value': f['measured_value'],
-                    })
-                else:
-                    Exc.create({
-                        **f,
-                        'res_model': record._name,
-                        'res_id': record.id,
-                        'last_attempt': fields.Datetime.now(),
-                        'company_id': record.company_id.id,
-                    })
+        try:
+            with self.env.registry.cursor() as cr:
+                Exc = self.env(cr=cr, su=True)['fmcg.sop.exception']
+                for f in failures:
+                    row = Exc.search([
+                        ('res_model', '=', record._name), ('res_id', '=', record.id),
+                        ('rule', '=', f['rule']), ('product_id', '=', f['product_id']),
+                        ('state', 'in', OPEN_STATES)], limit=1)
+                    if row:
+                        row.write({
+                            'attempt_count': row.attempt_count + 1,
+                            'last_attempt': fields.Datetime.now(),
+                            'message': f['message'],
+                            'measured_value': f['measured_value'],
+                        })
+                    else:
+                        Exc.create({
+                            **f,
+                            'res_model': record._name,
+                            'res_id': record.id,
+                            'last_attempt': fields.Datetime.now(),
+                            'company_id': record.company_id.id,
+                        })
+        except Exception:
+            # the block itself must still reach the user, even if the register row is lost
+            _logger.exception("S&OP exception could not be logged for %s,%s", record._name, record.id)
 
     @api.model
     def _log_and_raise(self, record, failures):
@@ -147,6 +155,8 @@ class FmcgSopException(models.Model):
             raise UserError(_("Only an exception with a requested override can be decided."))
         if self.env.user == self.requested_by:
             raise UserError(_("Requester cannot approve their own exception"))
+        if self.env.user == self.create_uid:
+            raise UserError(_("The user whose action was blocked cannot approve this exception"))
         self._check_document()
 
     def _decide(self, state):
@@ -171,7 +181,21 @@ class FmcgSopException(models.Model):
                 doc.is_sop_manager_approved = True
             elif rec.res_model == 'stock.picking':
                 doc.fmcg_credit_released = True
+            rec._release_siblings()
         return True
+
+    def _release_siblings(self):
+        """The flag released every rule of this group on the document: record that decision too."""
+        self.ensure_one()
+        siblings = self.sudo().search([
+            ('res_model', '=', self.res_model), ('res_id', '=', self.res_id),
+            ('state', 'in', OPEN_STATES), ('id', '!=', self.id),
+        ]).filtered(lambda r: RULE_GROUPS[r.rule] == RULE_GROUPS[self.rule])
+        siblings.write({
+            'state': 'approved', 'approved_by': self.approved_by.id,
+            'approved_on': self.approved_on})
+        for sibling in siblings:
+            sibling.message_post(body=_("Released together with %s.", self.name))
 
     def action_reject(self):
         self._decide('rejected')

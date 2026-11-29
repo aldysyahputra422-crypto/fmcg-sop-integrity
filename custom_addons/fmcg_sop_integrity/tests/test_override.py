@@ -168,3 +168,40 @@ class TestOverride(FmcgCommon):
         row.sudo().state = 'blocked'
         with self.assertRaises(UserError):
             row.with_user(self.salesman).action_request_override()
+
+    def test_sibling_rows_released_together(self):
+        so = self.env['sale.order'].with_user(self.salesman).create({
+            'partner_id': self.customer_mt.id,
+            'order_line': [(0, 0, {
+                'product_id': self.product_uht.id, 'product_uom_qty': 160,
+                'price_unit': 3200, 'product_uom': self.uom_unit.id})],
+        })
+        self._assert_blocked(so.action_confirm)
+        rows = self._exceptions(so)
+        self.assertEqual(sorted(rows.mapped('rule')), ['forecast', 'margin'])
+        margin = rows.filtered(lambda r: r.rule == 'margin')
+        forecast = rows - margin
+        margin.with_user(self.salesman).action_request_override()
+        margin.with_user(self.sale_manager).action_approve()
+        self.assertEqual(forecast.state, 'approved')
+        self.assertEqual(forecast.approved_by, self.sale_manager)
+        self.assertEqual(forecast.approved_on, margin.approved_on)
+        self.assertIn('Released together', ' '.join(forecast.message_ids.mapped('body')))
+
+    def test_creator_of_block_cannot_approve(self):
+        so = self.env['sale.order'].with_user(self.sale_manager).create({
+            'partner_id': self.customer_mt.id,
+            'order_line': [(0, 0, {
+                'product_id': self.product_uht.id, 'product_uom_qty': 1,
+                'price_unit': 3200, 'product_uom': self.uom_unit.id})],
+        })
+        self._assert_blocked(so.action_confirm)
+        row = self._blocked_row(so)
+        self.assertEqual(row.create_uid, self.sale_manager)
+        row.with_user(self.sale_manager2).action_request_override()
+        with self.assertRaises(UserError):
+            row.with_user(self.sale_manager).action_approve()
+        self.assertEqual(row.state, 'requested')
+        manager3 = self._create_user('fmcg_sale_manager3', ['sales_team.group_sale_manager'])
+        row.with_user(manager3).action_approve()
+        self.assertEqual(row.state, 'approved')
