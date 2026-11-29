@@ -24,6 +24,7 @@ class FmcgSopException(models.Model):
     _name = 'fmcg.sop.exception'
     _description = 'S&OP Exception Register'
     _inherit = ['mail.thread']
+    _mail_post_access = 'read'
     _order = 'id desc'
 
     name = fields.Char(string="Reference", readonly=True, copy=False, default='New')

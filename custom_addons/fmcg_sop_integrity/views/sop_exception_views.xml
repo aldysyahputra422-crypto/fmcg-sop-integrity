@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_fmcg_sop_exception_list" model="ir.ui.view">
+        <field name="name">fmcg.sop.exception.list</field>
+        <field name="model">fmcg.sop.exception</field>
+        <field name="arch" type="xml">
+            <list string="S&amp;OP Exceptions" create="0"
+                  decoration-danger="state == 'blocked'"
+                  decoration-warning="state == 'requested'"
+                  decoration-muted="state == 'rejected'">
+                <field name="name"/>
+                <field name="rule"/>
+                <field name="document_ref"/>
+                <field name="partner_id"/>
+                <field name="measured_value"/>
+                <field name="threshold"/>
+                <field name="state" widget="badge"
+                       decoration-danger="state == 'blocked'"
+                       decoration-warning="state == 'requested'"
+                       decoration-success="state == 'approved'"/>
+                <field name="attempt_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_fmcg_sop_exception_form" model="ir.ui.view">
+        <field name="name">fmcg.sop.exception.form</field>
+        <field name="model">fmcg.sop.exception</field>
+        <field name="arch" type="xml">
+            <form string="S&amp;OP Exception" create="0" delete="0">
+                <header>
+                    <button name="action_request_override" type="object" string="Request Override"
+                            class="btn-primary"
+                            invisible="state != 'blocked' or rule == 'shelf_life'"/>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary"
+                            invisible="state != 'requested'"
+                            groups="sales_team.group_sale_manager,account.group_account_manager"/>
+                    <button name="action_reject" type="object" string="Reject"
+                            invisible="state != 'requested'"
+                            groups="sales_team.group_sale_manager,account.group_account_manager"/>
+                    <field name="state" widget="statusbar" statusbar_visible="blocked,requested,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="rule"/>
+                            <field name="document_ref"/>
+                            <field name="partner_id"/>
+                            <field name="product_id"/>
+                        </group>
+                        <group>
+                            <field name="measured_value"/>
+                            <field name="threshold"/>
+                            <field name="attempt_count"/>
+                            <field name="last_attempt"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="Message">
+                        <field name="message" nolabel="1"/>
+                    </group>
+                    <group string="Decision">
+                        <group>
+                            <field name="requested_by"/>
+                            <field name="approved_by"/>
+                            <field name="approved_on"/>
+                        </group>
+                        <group>
+                            <field name="decision_note"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_fmcg_sop_exception_pivot" model="ir.ui.view">
+        <field name="name">fmcg.sop.exception.pivot</field>
+        <field name="model">fmcg.sop.exception</field>
+        <field name="arch" type="xml">
+            <pivot string="S&amp;OP Exceptions">
+                <field name="rule" type="row"/>
+                <field name="create_date" interval="month" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_fmcg_sop_exception_graph" model="ir.ui.view">
+        <field name="name">fmcg.sop.exception.graph</field>
+        <field name="model">fmcg.sop.exception</field>
+        <field name="arch" type="xml">
+            <graph string="S&amp;OP Exceptions" type="bar">
+                <field name="rule"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_fmcg_sop_exception_search" model="ir.ui.view">
+        <field name="name">fmcg.sop.exception.search</field>
+        <field name="model">fmcg.sop.exception</field>
+        <field name="arch" type="xml">
+            <search string="S&amp;OP Exceptions">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="product_id"/>
+                <filter name="open" string="Open" domain="[('state', 'in', ('blocked', 'requested'))]"/>
+                <filter name="blocked" string="Blocked" domain="[('state', '=', 'blocked')]"/>
+                <filter name="requested" string="Approval Requested" domain="[('state', '=', 'requested')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_rule" string="Rule" context="{'group_by': 'rule'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_partner" string="Customer" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_fmcg_sop_exception" model="ir.actions.act_window">
+        <field name="name">Exception Register</field>
+        <field name="res_model">fmcg.sop.exception</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="context">{'search_default_open': 1}</field>
+    </record>
+</odoo>

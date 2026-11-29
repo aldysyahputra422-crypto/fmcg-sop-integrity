@@ -11,6 +11,9 @@
     'data': [
         'security/ir.model.access.csv',
         'data/ir_sequence.xml',
+        'views/sop_exception_views.xml',
+        'views/native_views.xml',
+        'views/menu.xml',
     ],
     'installable': True,
     'application': False,

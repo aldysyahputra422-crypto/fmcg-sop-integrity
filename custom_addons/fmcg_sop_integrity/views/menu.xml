@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_fmcg_sop_root" name="FMCG S&amp;OP Control" sequence="45"
+              groups="sales_team.group_sale_salesman,stock.group_stock_user,account.group_account_invoice"/>
+    <menuitem id="menu_fmcg_sop_exception" name="Exception Register" parent="menu_fmcg_sop_root"
+              action="action_fmcg_sop_exception" sequence="10"/>
+    <menuitem id="menu_fmcg_margin_watch" name="Margin Watch" parent="menu_fmcg_sop_root"
+              action="action_fmcg_margin_watch" sequence="20"/>
+    <menuitem id="menu_fmcg_overdue_holds" name="Credit &amp; Overdue Holds" parent="menu_fmcg_sop_root"
+              action="action_fmcg_overdue_holds" sequence="30"/>
+    <menuitem id="menu_fmcg_shelf_life_watch" name="Shelf-Life Watch" parent="menu_fmcg_sop_root"
+              action="action_fmcg_shelf_life_watch" sequence="40"/>
+    <menuitem id="menu_fmcg_lead_time" name="Vendor Lead Time" parent="menu_fmcg_sop_root"
+              action="action_fmcg_lead_time" sequence="50"/>
+</odoo>

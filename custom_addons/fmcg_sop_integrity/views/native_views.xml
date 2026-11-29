@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Native form/list extensions -->
+    <record id="product_template_form_view_fmcg" model="ir.ui.view">
+        <field name="name">product.template.form.fmcg.sop</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='sales']" position="inside">
+                <group name="fmcg_sop" string="S&amp;OP Controls">
+                    <field name="fmcg_forecast_cap"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_partner_form_fmcg" model="ir.ui.view">
+        <field name="name">res.partner.form.fmcg.sop</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='sales_purchases']//group[@name='sale']" position="inside">
+                <field name="fmcg_max_overdue_days"/>
+                <field name="fmcg_min_shelf_life_days"/>
+                <field name="fmcg_overdue_amount"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_order_form_fmcg" model="ir.ui.view">
+        <field name="name">sale.order.form.fmcg.sop</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='sale_info']" position="inside">
+                <field name="is_sop_manager_approved" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_picking_form_fmcg" model="ir.ui.view">
+        <field name="name">stock.picking.form.fmcg.sop</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='other_infos']" position="inside">
+                <field name="fmcg_credit_released" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_supplierinfo_tree_view_fmcg" model="ir.ui.view">
+        <field name="name">product.supplierinfo.list.fmcg.sop</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="inherit_id" ref="product.product_supplierinfo_tree_view"/>
+        <field name="arch" type="xml">
+            <field name="delay" position="after">
+                <field name="fmcg_actual_lead_time" optional="show"/>
+                <field name="fmcg_delivery_count" optional="show"/>
+                <field name="fmcg_lead_time_variance" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- Watch lists -->
+    <record id="view_fmcg_margin_watch_list" model="ir.ui.view">
+        <field name="name">fmcg.margin.watch.list</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Margin Watch" create="0" default_order="margin_percent">
+                <field name="name"/>
+                <field name="date_order"/>
+                <field name="partner_id"/>
+                <field name="amount_untaxed" sum="Total"/>
+                <field name="margin" sum="Total"/>
+                <field name="margin_percent" widget="percentage"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fmcg_margin_watch" model="ir.actions.act_window">
+        <field name="name">Margin Watch</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_fmcg_margin_watch_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('sale.view_order_form')})]"/>
+        <field name="domain">[('margin_percent', '&lt;', 0.08), ('state', 'in', ('draft', 'sent'))]</field>
+    </record>
+
+    <record id="view_fmcg_overdue_holds_list" model="ir.ui.view">
+        <field name="name">fmcg.overdue.holds.list</field>
+        <field name="model">res.partner</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Credit &amp; Overdue Holds" create="0">
+                <field name="display_name"/>
+                <field name="fmcg_max_overdue_days"/>
+                <field name="fmcg_overdue_amount"/>
+                <field name="credit_limit" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fmcg_overdue_holds" model="ir.actions.act_window">
+        <field name="name">Credit &amp; Overdue Holds</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_fmcg_overdue_holds_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('base.view_partner_form')})]"/>
+        <field name="domain">[('fmcg_overdue_amount', '&gt;', 0)]</field>
+    </record>
+
+    <record id="view_fmcg_shelf_life_watch_list" model="ir.ui.view">
+        <field name="name">fmcg.shelf.life.watch.list</field>
+        <field name="model">stock.lot</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Shelf-Life Watch" create="0" default_order="expiration_date">
+                <field name="name"/>
+                <field name="product_id"/>
+                <field name="expiration_date"/>
+                <field name="product_qty"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fmcg_shelf_life_watch" model="ir.actions.act_window">
+        <field name="name">Shelf-Life Watch</field>
+        <field name="res_model">stock.lot</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_fmcg_shelf_life_watch_list')})]"/>
+        <field name="domain">[('expiration_date', '&lt;=', (context_today() + relativedelta(days=30)).strftime('%Y-%m-%d'))]</field>
+    </record>
+
+    <record id="view_fmcg_lead_time_list" model="ir.ui.view">
+        <field name="name">fmcg.lead.time.list</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Vendor Lead Time" create="0" default_order="fmcg_lead_time_variance desc">
+                <field name="partner_id"/>
+                <field name="product_tmpl_id" string="Product"/>
+                <field name="delay"/>
+                <field name="fmcg_actual_lead_time"/>
+                <field name="fmcg_delivery_count"/>
+                <field name="fmcg_lead_time_variance"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_fmcg_lead_time" model="ir.actions.act_window">
+        <field name="name">Vendor Lead Time</field>
+        <field name="res_model">product.supplierinfo</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_fmcg_lead_time_list')})]"/>
+    </record>
+</odoo>
