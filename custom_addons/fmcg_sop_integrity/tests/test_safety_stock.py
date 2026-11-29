@@ -3,7 +3,7 @@ import statistics
 from datetime import timedelta
 
 from odoo import fields
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
 from .common import FmcgCommon
@@ -199,3 +199,19 @@ class TestSafetyStock(FmcgCommon):
         self.assertEqual(rules, rule)
         self.assertTrue(rule.active)
         self.assertEqual(rule.product_min_qty, math.ceil(tmpl.fmcg_reorder_point))
+
+    def test_apply_refuses_without_reorder_point(self):
+        # no vendor: ROP 0. A hand-tuned rule must not be rewritten to a minimum of 0.
+        product, __ = self._product(onhand=10, with_seller=False)
+        tmpl = product.product_tmpl_id
+        self.assertEqual(tmpl.fmcg_reorder_point, 0.0)
+        warehouse = self.env['stock.warehouse'].search(
+            [('company_id', '=', self.env.company.id)], limit=1)
+        rule = self.env['stock.warehouse.orderpoint'].create({
+            'product_id': product.id, 'warehouse_id': warehouse.id,
+            'location_id': warehouse.lot_stock_id.id,
+            'product_min_qty': 50, 'product_max_qty': 80})
+        manager = self._create_user('fmcg_stock_manager3', ['stock.group_stock_manager'])
+        with self.assertRaises(UserError):
+            tmpl.with_user(manager).action_fmcg_apply_reorder_rule()
+        self.assertEqual((rule.product_min_qty, rule.product_max_qty), (50, 80))

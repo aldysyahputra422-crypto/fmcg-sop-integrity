@@ -116,6 +116,11 @@ class ProductTemplate(models.Model):
             raise UserError(self.env._("No warehouse found for the current company."))
         orderpoints = self.env['stock.warehouse.orderpoint']
         for tmpl in self:
+            if tmpl.fmcg_reorder_point <= 0:
+                # an existing, hand-tuned rule must not be weakened to a minimum of 0
+                raise UserError(self.env._(
+                    "No reorder point yet for %s (no demand history or no vendor).",
+                    tmpl.display_name))
             minimum = math.ceil(tmpl.fmcg_reorder_point)
             for product in tmpl.product_variant_ids:
                 rule = orderpoints.with_context(active_test=False).search([
