@@ -47,3 +47,18 @@ class TestExceptionRegister(FmcgCommon):
         rows = self._exceptions(so)
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0].state, 'blocked')  # _order id desc: newest first
+
+    def test_same_rule_two_products_two_rows(self):
+        so = self._so()
+        product2 = self.env['product.product'].create({'name': 'UHT Milk 200ml'})
+        failures = [
+            {'rule': 'zero_cost', 'message': 'Zero cost %s' % p.name, 'measured_value': 0.0,
+             'threshold': 0.0, 'partner_id': self.customer_mt.id, 'product_id': p.id}
+            for p in (self.product_uht, product2)]
+        for expected in (1, 2):
+            self._assert_blocked(
+                lambda: self.env['fmcg.sop.exception']._log_and_raise(so, failures))
+            rows = self._exceptions(so)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows.mapped('attempt_count'), [expected, expected])
+            self.assertEqual(set(rows.product_id.ids), {self.product_uht.id, product2.id})

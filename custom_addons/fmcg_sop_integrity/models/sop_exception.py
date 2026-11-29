@@ -67,7 +67,8 @@ class FmcgSopException(models.Model):
             for f in failures:
                 row = Exc.search([
                     ('res_model', '=', record._name), ('res_id', '=', record.id),
-                    ('rule', '=', f['rule']), ('state', 'in', OPEN_STATES)], limit=1)
+                    ('rule', '=', f['rule']), ('product_id', '=', f['product_id']),
+                    ('state', 'in', OPEN_STATES)], limit=1)
                 if row:
                     row.write({
                         'attempt_count': row.attempt_count + 1,

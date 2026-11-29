@@ -71,5 +71,7 @@ class FmcgCommon(TransactionCase):
         self.fail("Expected a UserError block, but the action succeeded.")
 
     def _exceptions(self, record):
+        # rows are written through another Env: drop stale cached values
+        self.env.invalidate_all()
         return self.env['fmcg.sop.exception'].sudo().search([
             ('res_model', '=', record._name), ('res_id', '=', record.id)])
