@@ -6,48 +6,97 @@ Living log for any agent/model picking this up. Newest first inside each section
 
 | Milestone | Status |
 |---|---|
-| Phase 1 — Design | Approved 2026-11-29 |
-| Plan (`docs/plans/IMPLEMENTATION_PLAN.md`) | Written 2026-11-29, 8 tasks, awaiting execution choice |
-| Core models | Not started |
-| Views + demo data | Not started |
-| Tests + audit + README/UAT | Not started |
+| Phase 1 — Design | Approved 2026-11-29 (`docs/superpowers/specs/2026-11-29-fmcg-sop-integrity-design.md`) |
+| Plan (`docs/plans/IMPLEMENTATION_PLAN.md`) | Written 2026-11-29, 8 tasks, executed 2026-11-29 |
+| Core models: register, sale guard, delivery holds, lead time, override workflow (Tasks 1–5) | Done 2026-11-29, each reviewed clean |
+| Views + FMCG S&OP Control menu (Task 6) | Done 2026-11-29 |
+| Demo data (Task 7) | Done 2026-11-29, loaded on `fmcg_dev` with `convert_file` (see verified facts) |
+| QA, final review and fix wave (Task 8) | Done 2026-11-29: final whole-branch review found 9 must-fix items, all fixed in `e830208`; re-review clean |
+| Branch `feat/fmcg-sop-integrity` | Local commits `2c3e875..e830208`; docs commit follows. **Not pushed** |
+| Test suite | `0 failed, 0 error(s) of 68 tests` (run on `e830208`) |
+| Push to GitHub | Pending: user must confirm repo name and visibility |
+| Browser UAT (UI-01 to UI-06 in `docs/UAT_TEST_CASES.md`) | Not done |
+| Verified research citations (DOI/URL) | Not done. No citation is verified; README says so |
 
 ## Environment facts
 
 - Workspace `/Users/mac/projects/fmcg-erp`; Odoo 18 source in `odoo/` (gitignored), venv in `venv/` (gitignored), `odoo.conf` gitignored (holds `admin_passwd`).
-- DB `fmcg_dev`, port 8069. Only ~3 GB free SSD: keep one DB.
-- Test: `venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -u fmcg_sop_integrity --test-tags /fmcg_sop_integrity --stop-after-init`
-- Git: local commits only, no remote yet (gh is logged in; repo name/visibility needs user OK).
-- `fmcg_dev` was created WITHOUT demo data and is empty; demo loads via `odoo.modules.loading.force_demo(env)` in `odoo-bin shell` (Task 7). `sale_margin` not yet installed (comes as dependency).
+- DB `fmcg_dev`. Port 8069 is held by the user's own Odoo, so tests run on `--http-port 8070`. Only ~3 GB free SSD: keep one DB.
+- Install: `venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -i fmcg_sop_integrity --stop-after-init`
+- Test: `venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -u fmcg_sop_integrity --test-tags /fmcg_sop_integrity --http-port 8070 --stop-after-init`
+- Demo: `fmcg_dev` was created WITHOUT demo data. The demo is loaded once with `odoo.tools.convert.convert_file` in `odoo-bin shell` (command in README). `force_demo` is NOT used (superseded: it fails on this DB, see verified facts). Not idempotent.
+- Demo logins: `sales.demo`, `salesmgr.demo`, `finance.demo`, password `demo` (local demo only).
+- Git: local commits only, no remote yet (gh is logged in; repo name/visibility needs user OK). Never stage `odoo/`, `venv/`, `odoo.conf`, `.superpowers/`.
+- Commit trailer used for this branch: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (as set in the brief).
 - psql: `/Applications/Postgres.app/Contents/Versions/latest/bin/psql`.
 
 ## Architecture decisions
 
-- 2026-11-29 — **A + B**: inherit native models + `fmcg.sop.exception` register. Register row written on a separate cursor before `UserError` (Odoo `ir.logging` pattern). Spec: `docs/superpowers/specs/2026-11-29-fmcg-sop-integrity-design.md`.
-- 2026-11-29 — Forecast cap is checked **per customer (commercial partner) per calendar month**, cap on `product.template`.
+- 2026-11-29 — Work on the feature branch in the main checkout, not a worktree: `odoo.conf` `addons_path` is absolute to this checkout.
+- 2026-11-29 — **A + B** (inherit native models + `fmcg.sop.exception` register). Register row written on a separate cursor, then `UserError` (Odoo `ir.logging` pattern). Spec: `docs/superpowers/specs/2026-11-29-fmcg-sop-integrity-design.md`.
+- 2026-11-29 — Forecast cap is checked per customer (commercial partner), per product, per calendar month in the user's timezone. Cap sits on `product.template` (per-customer caps are a non-goal).
+- 2026-11-29 — Forecast domain uses `state = 'sale'` only; the `done` state was dropped (not an Odoo 18 sale state).
+- 2026-11-29 — Open-row dedupe key = res_model + res_id + rule + product_id + open state. Zero-cost and forecast emit one row per product, so product is part of identity.
 - 2026-11-29 — Reuse native `sale_margin.margin_percent` (fraction) and `res.partner.credit_limit`; add `product_expiry` + `sale_margin` to depends.
-- 2026-11-29 — Lead time hooks `_action_done` (covers backorder wizard), Welford variance, `delay = round(mean)`.
-- 2026-11-29 — Shelf-life block is hard (no override); margin/forecast approvable by Sales Manager, credit/overdue by Accounting Manager; approver ≠ requester.
+- 2026-11-29 — Lead time hooks `_action_done` (covers the backorder wizard). Welford mean/variance; `delay` = mean rounded HALF-UP via `float_round` (Python `round()` is banker's: 6.5 gives 6). Returns excluded.
+- 2026-11-29 — Vendor match mirrors Odoo's own supplierinfo selection: partner or commercial partner, received template, variant or template-wide, company or False. Auto-created supplierinfo rows from `purchase_stock` on PO confirm are accepted (native, useful for receiving samples).
+- 2026-11-29 — Shelf-life block is hard (no override). Margin, zero-cost and forecast are approvable by Sales Manager; credit and overdue by Accounting Manager. Approver ≠ requester ≠ user whose action was blocked.
+- 2026-11-29 — Approve requires an open document (SO draft/sent; picking not done/cancel). Editing an SO's lines or customer after a request sends that request back to Blocked.
+- 2026-11-29 — Per-document release: approving one rule releases every open rule of the same group on that document; sibling rows are marked approved with the same approver and date.
+- 2026-11-29 — `RULE_MODELS` maps each rule to its document model; a mismatch or a missing document raises `UserError` in request and approve.
+- 2026-11-29 — Decision rationale goes to chatter. `fmcg.sop.exception` has `_mail_post_access = 'read'` so read-only approvers can post. `decision_note` stays read-only.
+- 2026-11-29 — Holds apply to any picking whose destination is a customer location, not only the outgoing type. Closes the dropship and internal-transfer bypass (final review finding 8). Vendor returns are never held.
+- 2026-11-29 — Segregation of duties also refuses the user whose action created the row (`create_uid`). `is_sop_manager_approved` and `fmcg_credit_released` are writable only under `sudo()`, i.e. only via the register approval path. Managers can no longer tick the flag directly (final review finding 9).
+- 2026-11-29 — Demo users with simple passwords (`demo`) are local demo data only (final review finding 7).
+- 2026-11-29 — Final-review minors 10–19 (raw partner key on sale rules, timezone source, menu groups, empty decision note, threshold refresh, no next step in messages, missing-lot shelf-life row, raw rule key, test tags) are NOT fixed. Listed as known limitations in README.
+- 2026-11-29 — Process: audit on Opus merged into the final whole-branch review (one review, one fix wave). Docs written separately.
 
-## Verified Odoo 18 facts (from local source)
+## Verified Odoo 18 facts (from local source and fmcg_dev)
 
-- `TransactionCase.assertRaises` wraps a savepoint and rolls it back → register rows written via the separate (Test)cursor vanish; tests use `_assert_blocked()` try/except helper.
-- `odoo.modules.loading.force_demo(env)` exists for loading demo into a non-demo DB.
-
+- `FmcgCommon` uses `registry.enter_test_mode(cls.cr)` (`tests/common.py:27`): the separate cursor becomes a `TestCursor` on the same transaction, so its rows are visible in tests.
+- `TransactionCase.assertRaises` wraps a savepoint and rolls it back, so register rows written through the same cursor vanish inside it. Tests use `_assert_blocked()` (try/except) and assert the row afterwards.
+- Live check (Task 7, real non-test DB): all four demo blocks fire, and their register rows survive the real rollback (committed on the separate cursor).
+- `odoo.modules.loading.force_demo(env)` on `fmcg_dev` FAILS: it loads demo for all 75 installed modules, and native `sale_pdf_quote_builder` raises `ForeignKeyViolation` on `product_document_sale_pdf_form_field_rel` (`product_document_id=3` missing). Not patched; not uninstalled.
+- A module demo flag set on `fmcg_sop_integrity` alone does not work: `should_have_demo` requires every parent module to have `dbdemo`.
+- `odoo.tools.convert.convert_file(env, 'fmcg_sop_integrity', 'data/demo_fmcg.xml', {}, mode='init', noupdate=True, kind='demo')` loads only this module's demo. A second run is not idempotent (`stock.quant` editing restricted).
+- Native `sale_order_personal_rule` (`odoo/addons/sale/security/ir_rules.xml:44`): salesman sees orders where `user_id` is self or empty. Demo SOs S00790/S00791 have `user_id` = `__system__` (checked in `fmcg_dev`), so `sales.demo` cannot see or request them until a salesperson is set. Not fixed in the demo file.
+- `sale.order._compute_user_id` sets the salesman from the partner, or from the current user when that user is a salesman.
 - `sale.order(.line).margin_percent`: stored, fraction, line margin uses UoM-converted `purchase_price`.
 - `res.partner.credit` / `credit_limit`: groups `account.group_account_invoice,account.group_account_readonly` → warehouse users need `sudo()` to read.
 - `stock.lot.expiration_date`: Datetime (product_expiry). `purchase.order.date_approve`: Datetime. `product.supplierinfo.delay`: Integer.
+- Odoo 18 goods are `type = 'consu'` with `is_storable` for stock tracking. The zero-cost rule checks `type == 'consu'`.
+- `account.move` posted demo invoice: `amount_residual` 4,440,000.00, `payment_state` `not_paid`, due date 30 days before load day (checked in `fmcg_dev`).
 
 ## Edge cases resolved
 
 - Zero-cost product → margin reads 100% → blocked as `zero_cost`.
-- Delivery to child address → checks run on `commercial_partner_id`.
+- Batch confirm of two orders for the same customer and product now sums forecast across the batch. Before, both passed.
+- Delivery to a child address → checks run on `commercial_partner_id`.
+- Delivery on a picking without partner → no crash (`ensure_one` fixed).
 - `payment_state = in_payment` → treated as paid.
-- Missing lot / missing expiration on tracked product → blocked.
+- Missing lot / missing expiration on a tracked product → blocked (fail-safe).
 - Return receipts → excluded from lead time.
 - Return to vendor is an `outgoing` picking → holds apply only when `location_dest_id.usage == 'customer'` (found during planning).
-- Approved SO edited afterwards → approval reset.
+- Internal or dropship transfer to a customer location → held (final review finding 8).
+- Approved SO edited afterwards (lines, customer, pricelist, cost) → approval reset; pending request → Blocked.
+- Approval on a closed or cancelled document → refused.
+- Reject path: rejected row is closed; the next block opens a new row.
+- Stock user cannot set `fmcg_credit_released` via RPC or write (final review finding 1).
+- Block creator cannot approve (`create_uid` check, final review finding 9).
+- Sibling rows of the same group on a document are released with the approved flag (final review finding 3).
+- Logging failure no longer replaces the block message; the error is logged and the `UserError` is still raised (final review finding 6).
+- Lead time seller match uses commercial partner, variant or template-wide row, and company (Task 4 review).
 
 ## Research references
 
-Pending: only verified citations (DOI/URL) go here. Unverified claims from the brief: bullwhip 25% / 5.175x (JTMIT), 494-paper review (Jurnal Simetris), 71% cost / 100% waste (J. Ilmiah Teknik Industri Untar).
+Pending: only verified citations (DOI/URL) go here. Unverified figures from the brief are NOT cited as evidence: JTMIT (2025/2026), Jurnal Simetris (494-paper review, 2026), Jurnal Ilmiah Teknik Industri Untar (bullwhip, cost and waste figures). README "References" says the same. Verified references: none yet.
+
+## Next steps
+
+1. Confirm GitHub repo name and visibility with the user, then push `feat/fmcg-sop-integrity` (not done).
+2. Browser UAT as non-admin users, cases in `docs/UAT_TEST_CASES.md` (UI-01 to UI-06 not yet run).
+3. Fresh-DB check: install with demo data, and check invoice posting on a fresh DB (chart of accounts load order, untested).
+4. Add `Form()`-based server tests for the partner, SO and picking forms (final review objection 3: `get_views` does not run onchange or compute).
+5. Set the salesperson on demo orders (or in the demo file) so `sales.demo` can request on them.
+6. Verified citations (DOI/URL) only, if the user supplies sources.
+7. Optional: final-review minors 10–19 (see README known limitations).
