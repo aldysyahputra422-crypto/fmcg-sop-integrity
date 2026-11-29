@@ -250,7 +250,8 @@ class FmcgSopException(models.Model):
         open_so = Exc.search([
             ('state', 'in', OPEN_STATES), ('res_model', '=', 'sale.order'),
             ('res_id', 'in', orders.ids), ('rule', 'in', ('margin', 'zero_cost', 'forecast'))])
-        stage2 = orders.filtered(lambda o: o.id not in set(open_so.mapped('res_id')))
+        blocked_orders = set(open_so.mapped('res_id'))
+        stage2 = orders.filtered(lambda o: o.id not in blocked_orders)
         pickings = stage2.picking_ids
         open_pick = Exc.search([
             ('state', 'in', OPEN_STATES), ('res_model', '=', 'stock.picking'),

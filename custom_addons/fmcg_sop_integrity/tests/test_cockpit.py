@@ -22,14 +22,14 @@ class TestCockpit(FmcgCommon):
                 'price_unit': price, 'purchase_price': cost})],
         })
 
-    def _row(self, rule, record, old=True, **vals):
+    def _row(self, rule, record, old=True, when=OLD_DAY, **vals):
         row = self.env['fmcg.sop.exception'].sudo().create({
             'rule': rule, 'res_model': record._name, 'res_id': record.id,
             'partner_id': self.customer_mt.id, **vals})
         if old:  # tests only: the ORM does not let create_date be written
             self.env.flush_all()
             self.env.cr.execute(
-                "UPDATE fmcg_sop_exception SET create_date=%s WHERE id=%s", (OLD_DAY, row.id))
+                "UPDATE fmcg_sop_exception SET create_date=%s WHERE id=%s", (when, row.id))
             self.env.invalidate_all()
         return row
 
@@ -187,3 +187,109 @@ class TestCockpit(FmcgCommon):
         stock_manager = self._create_user('fmcg_stock_mgr', ['stock.group_stock_manager'])
         data = self.env['fmcg.sop.exception'].with_user(stock_manager).cockpit_data('month')
         self.assertTrue(data['can_apply_reorder'])
+
+    def _backdate(self, table, records, when=OLD_DAY):
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE %s SET create_date=%%s WHERE id IN %%s" % table,
+                            (when, tuple(records.ids)))
+        self.env.invalidate_all()
+
+    def _old_bounds(self, prev_from=datetime(2000, 12, 1)):
+        return patch.object(
+            type(self.env['fmcg.sop.exception']), '_cockpit_bounds',
+            return_value={'from': OLD_FROM, 'to': OLD_TO, 'prev_from': prev_from,
+                          'prev_to': OLD_FROM, 'label': 'Test'})
+
+    def test_funnel_stages(self):
+        a = self._so()
+        b = self._so()
+        self._row('margin', b, old=False)  # open row: not margin-cleared
+        c = self._so(cost=50000)
+        c.action_confirm()
+        self._row('credit', c.picking_ids, old=False)  # open credit row on its picking
+        d = self._so(cost=50000)
+        lot = self._lot(100)  # stocked before the confirmation so the delivery reserves it
+        d.action_confirm()
+        delivery = d.picking_ids
+        delivery.action_assign()
+        delivery.move_line_ids.write({'lot_id': lot.id, 'quantity': 1, 'picked': True})
+        delivery.button_validate()
+        self.assertEqual(delivery.state, 'done')
+        orders = a | b | c | d
+        self._backdate('sale_order', orders)
+        with self._old_bounds():
+            funnel = {f['stage']: f for f in
+                      self.env['fmcg.sop.exception'].cockpit_data('month')['funnel']}
+        expected = {'quotations': orders, 'margin_cleared': a | c | d,
+                    'credit_cleared': d, 'delivered': d}
+        for stage, recs in expected.items():
+            self.assertEqual(sorted(funnel[stage]['ids']), sorted(recs.ids), stage)
+            self.assertEqual(funnel[stage]['count'], len(recs), stage)
+            self.assertAlmostEqual(funnel[stage]['value'], sum(recs.mapped('amount_untaxed')), msg=stage)
+
+    def test_margin_clamp(self):
+        so = self._so(price=100000, cost=90000)  # 10% margin, above the 8% floor
+        self._row('margin', so)
+        part = self._money()['margin_gap']
+        self.assertEqual(part['value'], 0)
+
+    def test_period_edges(self):
+        Exc = self.env['fmcg.sop.exception']
+        at_from, at_to = self._so(), self._so()
+        self._row('margin', at_from, when=OLD_FROM)
+        self._row('margin', at_to, when=OLD_TO)
+        part = self._money()['margin_gap']
+        self.assertEqual(part['ids'], [at_from.id])  # `from` inclusive, `to` exclusive
+        b30 = Exc._cockpit_bounds('30d')
+        self.assertEqual(b30['to'] - b30['from'], timedelta(days=30))
+        self.assertEqual(b30['prev_to'], b30['from'])
+        self.assertEqual(b30['from'] - b30['prev_from'], timedelta(days=30))
+        self.assertEqual(b30['label'], 'Last 30 days')
+        bm = Exc._cockpit_bounds('month')
+        self.assertEqual(bm['prev_to'], bm['from'])
+        self.assertEqual(bm['from'] - bm['prev_from'], bm['to'] - bm['from'])
+        self.assertEqual(Exc._cockpit_local(bm['from']).strftime('%d %H:%M'), '01 00:00')
+
+    def test_delta_pct(self):
+        so = self._so()
+        for _i in range(2):
+            self._row('margin', so, when=datetime(2000, 12, 10))
+        for _i in range(3):
+            self._row('margin', so)
+        with self._old_bounds():
+            blocked = self.env['fmcg.sop.exception'].cockpit_data('month')['kpis']['blocked']
+        self.assertEqual(blocked, {'value': 3, 'prev': 2, 'delta_pct': 50.0})
+
+    def test_calendar_receipts(self):
+        Exc = self.env['fmcg.sop.exception']
+        when = Exc._cockpit_month_start() + timedelta(days=10, hours=12)
+        receipt = self.env['stock.picking'].create({
+            'picking_type_id': self.env.ref('stock.picking_type_in').id,
+            'location_id': self.suppliers.id, 'location_dest_id': self.stock_location.id,
+            'scheduled_date': when})
+        day = Exc._cockpit_local(when).strftime('%Y-%m-%d')
+        days = Exc.cockpit_data('month')['calendar']['days']
+        self.assertIn(receipt.id, days[day]['receipts'])
+
+    def test_trend_counts(self):
+        Exc = self.env['fmcg.sop.exception']
+        so = self._so()
+        before = {t['month']: t['counts'] for t in Exc.cockpit_data('month')['trend']}
+        this_month = Exc._cockpit_month_start() + timedelta(days=1)
+        last_month = Exc._cockpit_month_start(-1) + timedelta(days=5)
+        self._row('margin', so, when=this_month)
+        self._row('margin', so, when=this_month)
+        self._row('shelf_life', so, when=last_month)
+        after = {t['month']: t['counts'] for t in Exc.cockpit_data('month')['trend']}
+        months = sorted(after)
+        cur, prev = months[-1], months[-2]
+        self.assertEqual(after[cur]['margin'] - before[cur]['margin'], 2)
+        self.assertEqual(after[cur]['shelf_life'] - before[cur]['shelf_life'], 0)
+        self.assertEqual(after[prev]['shelf_life'] - before[prev]['shelf_life'], 1)
+        self.assertEqual(after[prev]['margin'] - before[prev]['margin'], 0)
+
+    def test_near_expiry_edge(self):
+        inside, outside = self._lot(29), self._lot(31)
+        ids = self._money()['wc_at_risk']['near_expiry']['ids']
+        self.assertIn(inside.id, ids)
+        self.assertNotIn(outside.id, ids)
