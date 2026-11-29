@@ -27,7 +27,7 @@
         <field name="name">fmcg.sop.exception.form</field>
         <field name="model">fmcg.sop.exception</field>
         <field name="arch" type="xml">
-            <form string="S&amp;OP Exception" create="0" delete="0">
+            <form string="S&amp;OP Exception" create="0" delete="0" edit="0">
                 <header>
                     <button name="action_request_override" type="object" string="Request Override"
                             class="btn-primary"
@@ -69,7 +69,7 @@
                             <field name="approved_on"/>
                         </group>
                         <group>
-                            <field name="decision_note"/>
+                            <field name="decision_note" readonly="1"/>
                         </group>
                     </group>
                 </sheet>
