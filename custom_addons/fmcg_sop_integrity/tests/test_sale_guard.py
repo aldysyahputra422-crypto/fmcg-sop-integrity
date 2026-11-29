@@ -1,0 +1,136 @@
+from dateutil.relativedelta import relativedelta
+
+from odoo import fields
+from odoo.exceptions import AccessError
+
+from .common import FmcgCommon
+
+
+class TestSaleGuard(FmcgCommon):
+
+    def _product(self, cost, price, name='Plain Product', cap=0):
+        return self.env['product.product'].create({
+            'name': name, 'type': 'consu', 'uom_id': self.uom_unit.id,
+            'uom_po_id': self.uom_unit.id, 'standard_price': cost,
+            'list_price': price, 'fmcg_forecast_cap': cap,
+        })
+
+    def _so(self, qty, price, uom=None, product=None, partner=None):
+        product = product or self.product_uht
+        return self.env['sale.order'].with_user(self.salesman).create({
+            'partner_id': (partner or self.customer_mt).id,
+            'order_line': [(0, 0, {
+                'product_id': product.id,
+                'product_uom_qty': qty,
+                'price_unit': price,
+                'product_uom': (uom or product.uom_id).id,
+            })],
+        })
+
+    def _confirmed(self, qty, partner=None):
+        so = self._so(qty, 4000, partner=partner)
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+        return so
+
+    def _rules(self, so):
+        return self._exceptions(so).mapped('rule')
+
+    def test_low_margin_blocked(self):
+        so = self._so(1, 3200)
+        msg = self._assert_blocked(so.action_confirm)
+        self.assertIn('margin 6.25% < 8.00%', msg)
+        self.assertEqual(so.state, 'draft')
+        self.assertEqual(self._rules(so), ['margin'])
+
+    def test_margin_exactly_8_passes(self):
+        product = self._product(92, 100)
+        so = self._so(1, 100, product=product)
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+        self.assertFalse(self._exceptions(so))
+
+    def test_zero_cost_blocked(self):
+        product = self._product(0, 100)
+        so = self._so(1, 100, product=product)
+        self._assert_blocked(so.action_confirm)
+        self.assertEqual(self._rules(so), ['zero_cost'])
+
+    def test_service_line_ignored(self):
+        service = self.env['product.product'].create({
+            'name': 'Delivery Service', 'type': 'service', 'standard_price': 0,
+            'list_price': 50,
+        })
+        so = self._so(1, 4000)
+        so.order_line = [(0, 0, {'product_id': service.id, 'product_uom_qty': 1,
+                                 'price_unit': 50})]
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+        self.assertFalse(self._exceptions(so))
+
+    def test_forecast_month_sum_blocked(self):
+        self._confirmed(100)
+        so = self._so(60, 4000)
+        self._assert_blocked(so.action_confirm)
+        rows = self._exceptions(so)
+        self.assertEqual(rows.rule, 'forecast')
+        self.assertEqual(rows.measured_value, 160)
+        self.assertEqual(rows.threshold, 150)
+        self.assertEqual(rows.product_id, self.product_uht)
+
+    def test_forecast_at_limit_passes(self):
+        self._confirmed(100)
+        so = self._so(50, 4000)
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+
+    def test_forecast_uom_converted(self):
+        # 13 dozen = 156 units > 150; 12 dozen = 144 units <= 150
+        blocked = self._so(13, 48000, uom=self.uom_dozen)
+        self._assert_blocked(blocked.action_confirm)
+        self.assertEqual(self._exceptions(blocked).measured_value, 156)
+        ok = self._so(12, 48000, uom=self.uom_dozen)
+        ok.action_confirm()
+        self.assertEqual(ok.state, 'sale')
+
+    def test_forecast_other_month_excluded(self):
+        old = self._confirmed(100)
+        old.sudo().write({'date_order': fields.Datetime.now() - relativedelta(months=1)})
+        self.env.flush_all()
+        so = self._so(100, 4000)
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+
+    def test_forecast_other_customer_excluded(self):
+        other = self.env['res.partner'].create({'name': 'Other Customer', 'is_company': True})
+        self._confirmed(100, partner=other)
+        so = self._so(100, 4000)
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+
+    def test_manager_approval_skips_guard(self):
+        so = self._so(1, 3200)
+        so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+
+    def test_salesman_cannot_self_approve(self):
+        so = self._so(1, 3200)
+        with self.assertRaises(AccessError):
+            so.with_user(self.salesman).write({'is_sop_manager_approved': True})
+        self.assertFalse(so.is_sop_manager_approved)
+
+    def test_line_edit_resets_approval(self):
+        so = self._so(1, 3200)
+        so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
+        self.assertTrue(so.is_sop_manager_approved)
+        so.write({'order_line': [(1, so.order_line.id, {'product_uom_qty': 2})]})
+        self.assertFalse(so.is_sop_manager_approved)
+
+    def test_batch_confirm_logs_only_bad_order(self):
+        good = self._so(1, 4000)
+        bad = self._so(1, 3200)
+        self._assert_blocked((good | bad).action_confirm)
+        self.assertEqual(good.state, 'draft')
+        self.assertFalse(self._exceptions(good))
+        self.assertEqual(self._rules(bad), ['margin'])
