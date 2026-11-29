@@ -109,6 +109,7 @@ export class FmcgCockpit extends Component {
             error: false,
             loading: false,
             period: "month",
+            calendarMonth: null, // 'YYYY-MM' target of the calendar; null = current month
             view: "overview",
             funnelMode: "value",
             copilotWide: false,
@@ -177,6 +178,7 @@ export class FmcgCockpit extends Component {
         try {
             const data = await this.orm.call("fmcg.sop.exception", "cockpit_data", [
                 this.state.period,
+                this.state.calendarMonth,
             ]);
             if (seq === this.loadSeq) {
                 this.state.data = data;
@@ -199,6 +201,15 @@ export class FmcgCockpit extends Component {
             this.state.period = period;
             this.load();
         }
+    }
+
+    /** Move the calendar by whole months; the whole payload is refetched (latest click wins). */
+    shiftCalendar(delta) {
+        const current = this.state.calendarMonth || this.state.data.calendar.month;
+        const [year, month] = current.split("-").map(Number);
+        const d = new Date(year, month - 1 + delta, 1);
+        this.state.calendarMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+        this.load();
     }
 
     setFunnelMode(mode) {

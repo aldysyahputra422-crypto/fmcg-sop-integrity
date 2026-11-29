@@ -311,3 +311,48 @@ class TestCockpit(FmcgCommon):
         ids = self._money()['wc_at_risk']['near_expiry']['ids']
         self.assertIn(inside.id, ids)
         self.assertNotIn(outside.id, ids)
+
+    def test_calendar_month_param(self):
+        # events 3 months ahead show only when that month is requested
+        Exc = self.env['fmcg.sop.exception']
+        start = Exc._cockpit_month_start(3) + timedelta(days=9, hours=5)  # the 10th, mid-morning
+        lot = self._lot(0)
+        lot.expiration_date = start
+        receipt = self.env['stock.picking'].create({
+            'picking_type_id': self.env.ref('stock.picking_type_in').id,
+            'location_id': self.suppliers.id, 'location_dest_id': self.stock_location.id,
+            'scheduled_date': start})
+        month = Exc._cockpit_local(start).strftime('%Y-%m')
+        cal = Exc.cockpit_data('month', month)['calendar']
+        self.assertEqual(cal['month'], month)
+        day = Exc._cockpit_local(start).strftime('%Y-%m-%d')
+        self.assertIn(lot.id, cal['days'][day]['expiries'])
+        self.assertIn(receipt.id, cal['days'][day]['receipts'])
+        current = Exc.cockpit_data('month')['calendar']
+        self.assertNotEqual(current['month'], month)
+        self.assertNotIn(day, current['days'])
+        # a malformed month falls back to the current one
+        self.assertEqual(Exc.cockpit_data('month', 'nope')['calendar']['month'], current['month'])
+
+    def test_demo_history_idempotent(self):
+        Exc = self.env['fmcg.sop.exception']
+        param = self.env['ir.config_parameter'].sudo()
+        param.set_param('fmcg_sop_integrity.demo_history_done', '')
+        steps = ['_demo_history_orders', '_demo_history_open_order', '_demo_history_incoming',
+                 '_demo_history_stock_alert', '_demo_history_request_override']
+        patches = [patch.object(type(Exc), name, autospec=True) for name in steps]
+        mocks = [p.start() for p in patches]
+        for p in patches:
+            self.addCleanup(p.stop)
+        # no demo data in the test database: nothing runs and no marker is set
+        with patch.object(type(Exc), '_demo_ref', return_value=self.env['res.partner']):
+            self.assertFalse(Exc._demo_generate_history())
+        self.assertFalse(param.get_param('fmcg_sop_integrity.demo_history_done'))
+        # with the demo records present it runs once, then never again
+        with patch.object(type(Exc), '_demo_ref', return_value=self.product_uht), \
+                patch.object(type(Exc), '_demo_lot_qty', return_value=10 ** 6):
+            self.assertTrue(Exc._demo_generate_history())
+            self.assertFalse(Exc._demo_generate_history())
+        for mock in mocks:
+            self.assertEqual(mock.call_count, 1)
+        self.assertTrue(param.get_param('fmcg_sop_integrity.demo_history_done'))

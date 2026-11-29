@@ -317,7 +317,13 @@
             <t t-set="cal" t-value="calendar"/>
             <div class="o_fmcg_block_head">
                 <h2>Expiry &amp; replenishment</h2>
-                <span class="o_fmcg_cal_month" t-esc="cal.title"/>
+                <div class="o_fmcg_cal_nav">
+                    <button type="button" class="o_fmcg_cal_step" aria-label="Previous month"
+                            t-on-click="() => this.shiftCalendar(-1)">&#8249;</button>
+                    <span class="o_fmcg_cal_month" aria-live="polite" t-esc="cal.title"/>
+                    <button type="button" class="o_fmcg_cal_step" aria-label="Next month"
+                            t-on-click="() => this.shiftCalendar(1)">&#8250;</button>
+                </div>
             </div>
             <div class="o_fmcg_cal_legend">
                 <span><i class="o_fmcg_dot o_fmcg_dot_exp"/>Lot expiries</span>
@@ -350,7 +356,7 @@
                     </div>
                 </t>
             </div>
-            <p t-if="cal.empty" class="o_fmcg_empty">No expiries or receipts scheduled this month</p>
+            <p t-if="cal.empty" class="o_fmcg_empty">No expiries or receipts scheduled in this month</p>
         </section>
     </t>
 </templates>

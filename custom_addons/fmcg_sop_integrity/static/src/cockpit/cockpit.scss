@@ -770,6 +770,43 @@
         color: var(--fmcg-ink-2);
     }
 
+    .o_fmcg_cal_nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .o_fmcg_cal_step {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.7);
+        font-size: 1.1rem;
+        line-height: 1;
+        color: var(--fmcg-ink-2);
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease),
+                    transform var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            background: var(--fmcg-white);
+            color: var(--fmcg-ink);
+        }
+
+        &:active {
+            transform: scale(0.94);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 2px;
+        }
+    }
+
     .o_fmcg_cal_legend {
         display: flex;
         gap: 16px;

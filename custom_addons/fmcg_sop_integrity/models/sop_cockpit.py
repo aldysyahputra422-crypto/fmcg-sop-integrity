@@ -1,9 +1,10 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 import pytz
 from dateutil.relativedelta import relativedelta
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
+from odoo.exceptions import UserError
 
 from .sale_order import MIN_MARGIN
 from .sop_exception import OPEN_STATES
@@ -155,7 +156,9 @@ class FmcgSopException(models.Model):
         return round((value - prev) / prev * 100, 1) if prev else None
 
     @api.model
-    def cockpit_data(self, period='month'):
+    def cockpit_data(self, period='month', calendar_month=None):
+        """Cockpit payload. `calendar_month` ('YYYY-MM', user timezone) only moves the calendar
+        block; it defaults to the current month."""
         b = self._cockpit_bounds(period)
         Exc = self.sudo()
         money = self._cockpit_money(b['from'], b['to'])
@@ -182,7 +185,7 @@ class FmcgSopException(models.Model):
                 'id': r.id, 'name': r.name, 'rule': r.rule, 'partner': r.partner_id.name or '',
                 'age_days': (fields.Datetime.now() - r.create_date).days,
             } for r in requested[:5]],
-            'calendar': self._cockpit_calendar(),
+            'calendar': self._cockpit_calendar(calendar_month),
             'funnel': self._cockpit_funnel(b['from'], b['to']),
             'trend': self._cockpit_trend(),
             'can_apply_reorder': self.env.user.has_group('stock.group_stock_manager'),
@@ -236,8 +239,20 @@ class FmcgSopException(models.Model):
         ]
 
     @api.model
-    def _cockpit_calendar(self):
-        start, end = self._cockpit_month_start(), self._cockpit_month_start(1)
+    def _cockpit_month_bounds(self, month=None):
+        """Naive UTC (start, end) of the user's calendar month 'YYYY-MM'; the current month
+        when `month` is empty or malformed."""
+        try:
+            year, mon = (int(x) for x in (month or '').split('-'))
+            first = datetime(year, mon, 1)
+        except ValueError:
+            return self._cockpit_month_start(), self._cockpit_month_start(1)
+        return (self._cockpit_utc(first),
+                self._cockpit_utc(first + relativedelta(months=1)))
+
+    @api.model
+    def _cockpit_calendar(self, month=None):
+        start, end = self._cockpit_month_bounds(month)
         days = {}
 
         def day_of(naive_utc):
@@ -300,3 +315,203 @@ class FmcgSopException(models.Model):
             if key in trend:
                 trend[key][row.rule] += 1
         return [{'month': m, 'counts': trend[m]} for m in months]
+
+
+# ---- demo history (cockpit demo database only) -----------------------------------------
+
+DEMO_HISTORY_PARAM = 'fmcg_sop_integrity.demo_history_done'
+DEMO_HISTORY_WEEKS = 12
+# Weekly units per demo product, oldest week first. Deterministic, varied (sigma > 0), and
+# <= 5 orders x max < the monthly forecast cap of the product (500 / 300 / 400).
+DEMO_WEEKLY_QTY = {
+    'demo_product_uht': [78, 92, 85, 70, 95, 88, 74, 90, 82, 68, 94, 86],
+    'demo_product_yogurt': [44, 52, 38, 55, 47, 41, 53, 36, 50, 45, 40, 54],
+    'demo_product_icecream': [62, 75, 58, 78, 66, 54, 72, 60, 77, 64, 70, 56],
+}
+# Healthy units that must still be on hand after the history (before the final count).
+DEMO_REMAINING = {'demo_product_uht': 1200, 'demo_product_yogurt': 400,
+                  'demo_product_icecream': 160}
+DEMO_LOTS = {'demo_product_uht': 'demo_lot_uht_ok', 'demo_product_yogurt': 'demo_lot_yogurt_ok',
+             'demo_product_icecream': 'demo_lot_icecream_ok'}
+
+
+class FmcgSopDemoHistory(models.Model):
+    _inherit = 'fmcg.sop.exception'
+
+    @api.model
+    def _demo_ref(self, xmlid):
+        return self.env.ref('fmcg_sop_integrity.%s' % xmlid, raise_if_not_found=False)
+
+    @api.model
+    def _demo_base(self):
+        """10:00 on today's date in the demo salesperson's timezone, as naive UTC."""
+        user = self._demo_ref('demo_user_sales')
+        tz = pytz.timezone((user and user.tz) or 'Asia/Jakarta')
+        today = pytz.utc.localize(fields.Datetime.now()).astimezone(tz).date()
+        local = tz.localize(datetime.combine(today, time(10, 0)))
+        return local.astimezone(pytz.utc).replace(tzinfo=None)
+
+    @api.model
+    def _demo_set_stock(self, product, lot, quantity):
+        """Physical count of one lot in the main stock location (inventory adjustment)."""
+        quant = self.env['stock.quant'].with_context(inventory_mode=True).create({
+            'product_id': product.id, 'lot_id': lot.id, 'inventory_quantity': quantity,
+            'location_id': self.env.ref('stock.stock_location_stock').id})
+        quant.action_apply_inventory()
+
+    @api.model
+    def _demo_lot_qty(self, lot):
+        return sum(self.env['stock.quant'].search([
+            ('lot_id', '=', lot.id), ('location_id.usage', '=', 'internal')]).mapped('quantity'))
+
+    @api.model
+    def _demo_backdate(self, order, when):
+        """Demo-only: move an order and its deliveries to `when` (naive UTC).
+        create_date is not writable through the ORM and the cockpit funnel counts orders by
+        create_date, so the history is back-dated in SQL; production code is untouched."""
+        self.env.flush_all()
+        cr = self.env.cr
+        pickings = order.picking_ids
+        moves = pickings.move_ids
+        cr.execute("UPDATE sale_order SET date_order=%s, create_date=%s WHERE id=%s",
+                   (when, when, order.id))
+        cr.execute("UPDATE sale_order_line SET create_date=%s WHERE order_id=%s",
+                   (when, order.id))
+        if pickings:
+            cr.execute(
+                "UPDATE stock_picking SET scheduled_date=%s, date_done=%s, create_date=%s "
+                "WHERE id IN %s AND state='done'", (when, when, when, tuple(pickings.ids)))
+            cr.execute("UPDATE stock_move SET date=%s, create_date=%s WHERE id IN %s",
+                       (when, when, tuple(moves.ids)))
+            cr.execute("UPDATE stock_move_line SET date=%s, create_date=%s "
+                       "WHERE move_id IN %s", (when, when, tuple(moves.ids)))
+        self.env.invalidate_all()
+
+    @api.model
+    def _demo_history_orders(self, customer, products):
+        """12 weekly sale orders to the demo customer, delivered from healthy lots."""
+        Order = self.env['sale.order'].with_context(tracking_disable=True)
+        base = self._demo_base()
+        stock = self.env.ref('stock.stock_location_stock')
+        out = self.env.ref('stock.stock_location_customers')
+        for week in range(DEMO_HISTORY_WEEKS):
+            when = base - timedelta(days=7 * (DEMO_HISTORY_WEEKS - week) - 1)
+            order = Order.create({
+                'partner_id': customer.id,
+                'user_id': (self._demo_ref('demo_user_sales') or self.env.user).id,
+                'order_line': [Command.create({
+                    'product_id': product.id,
+                    'product_uom_qty': DEMO_WEEKLY_QTY[key][week],
+                    'price_unit': product.list_price}) for key, product in products.items()],
+            })
+            order.action_confirm()
+            picking = order.picking_ids
+            # lots are set explicitly so FEFO never picks the near-expiry yogurt lot
+            picking.do_unreserve()
+            for move in picking.move_ids:
+                lot = self._demo_ref(DEMO_LOTS[next(
+                    k for k, p in products.items() if p == move.product_id)])
+                self.env['stock.move.line'].create({
+                    'move_id': move.id, 'picking_id': picking.id,
+                    'product_id': move.product_id.id, 'lot_id': lot.id,
+                    'quantity': move.product_uom_qty, 'picked': True,
+                    'location_id': stock.id, 'location_dest_id': out.id})
+            picking.with_context(skip_backorder=True).button_validate()
+            if picking.state != 'done':
+                raise UserError(_("Demo history: delivery %s was not completed.", picking.name))
+            self._demo_backdate(order, when)
+
+    @api.model
+    def _demo_history_open_order(self, products):
+        """One confirmed order whose delivery is still ready: shows the funnel tapering."""
+        customer = self._demo_ref('demo_customer_minimarket')
+        lines = [Command.create({
+            'product_id': products[key].id, 'product_uom_qty': qty,
+            'price_unit': products[key].list_price})
+            for key, qty in (('demo_product_uht', 60), ('demo_product_icecream', 40))]
+        order = self.env['sale.order'].with_context(tracking_disable=True).create({
+            'partner_id': customer.id, 'user_id': self._demo_ref('demo_user_sales').id,
+            'order_line': lines})
+        order.action_confirm()
+        order.picking_ids.action_assign()
+
+    @api.model
+    def _demo_history_incoming(self, products):
+        """Two confirmed purchase orders (receipts due in 3 and 12 days) and one lot that
+        expires in 18 days, so the calendar shows both kinds of dots."""
+        base = self._demo_base()
+        plans = (('demo_vendor_kud', 'demo_product_uht', 600, 3),
+                 ('demo_vendor_kemasan', 'demo_product_icecream', 800, 12))
+        for vendor_key, product_key, qty, days in plans:
+            product = products[product_key]
+            seller = product.product_tmpl_id.seller_ids[:1]
+            po = self.env['purchase.order'].with_context(tracking_disable=True).create({
+                'partner_id': self._demo_ref(vendor_key).id,
+                'order_line': [Command.create({
+                    'product_id': product.id, 'product_qty': qty,
+                    'price_unit': seller.price or product.standard_price,
+                    'date_planned': base + timedelta(days=days)})],
+            })
+            po.button_confirm()
+        yogurt = products['demo_product_yogurt']
+        lot = self.env['stock.lot'].create({
+            'name': 'YOG-EXP18', 'product_id': yogurt.id,
+            'expiration_date': base + timedelta(days=18)})
+        self._demo_set_stock(yogurt, lot, 80)
+
+    @api.model
+    def _demo_history_request_override(self):
+        """The low-margin demo order, blocked by the real guard, waits for approval."""
+        order = self._demo_ref('demo_so_low_margin')
+        user = self._demo_ref('demo_user_sales')
+        if not order or not user or order.state not in ('draft', 'sent'):
+            return
+        domain = [('res_model', '=', 'sale.order'), ('res_id', '=', order.id),
+                  ('rule', '=', 'margin'), ('state', '=', 'blocked')]
+        row = self.sudo().search(domain, limit=1)
+        if not row:
+            try:  # the guard logs the block itself, on its own cursor
+                order.action_confirm()
+            except UserError:
+                pass
+            self.env.invalidate_all()
+            row = self.sudo().search(domain, limit=1)
+        if row:
+            row.with_user(user).action_request_override()
+
+    @api.model
+    def _demo_history_stock_alert(self, products):
+        """A cycle count leaves ice cream below its reorder point (needs the history first)."""
+        product = products['demo_product_icecream']
+        lot = self._demo_ref(DEMO_LOTS['demo_product_icecream'])
+        self.env.flush_all()
+        tmpl = product.product_tmpl_id
+        tmpl.invalidate_recordset()
+        rop = tmpl.fmcg_reorder_point
+        if rop > 0 and tmpl.qty_available >= rop:
+            others = tmpl.qty_available - self._demo_lot_qty(lot)
+            self._demo_set_stock(product, lot, max(0, int(rop * 0.7) - others))
+
+    @api.model
+    def _demo_generate_history(self):
+        """Believable month of data for the cockpit demo; runs once (marker parameter)."""
+        params = self.env['ir.config_parameter'].sudo()
+        if params.get_param(DEMO_HISTORY_PARAM):
+            return False
+        customer = self._demo_ref('demo_customer_sumber_rejeki')
+        products = {key: self._demo_ref(key) for key in DEMO_WEEKLY_QTY}
+        if not customer or not all(products.values()):
+            return False  # no demo data in this database
+        # healthy stock first: enough for the history plus what must remain
+        for key, product in products.items():
+            lot = self._demo_ref(DEMO_LOTS[key])
+            needed = sum(DEMO_WEEKLY_QTY[key]) + DEMO_REMAINING[key]
+            if self._demo_lot_qty(lot) < needed:
+                self._demo_set_stock(product, lot, needed)
+        self._demo_history_orders(customer, products)
+        self._demo_history_open_order(products)
+        self._demo_history_incoming(products)
+        self._demo_history_stock_alert(products)
+        self._demo_history_request_override()
+        params.set_param(DEMO_HISTORY_PARAM, fields.Datetime.to_string(fields.Datetime.now()))
+        return True
