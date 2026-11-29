@@ -169,3 +169,33 @@ class TestSafetyStock(FmcgCommon):
         self.assertEqual(rule.product_max_qty, math.ceil(rop) + 500)
         with self.assertRaises(AccessError):
             tmpl.with_user(self.salesman).action_fmcg_apply_reorder_rule()
+
+    def test_demand_ignores_other_company(self):
+        product, __ = self._product(onhand=1000)
+        for days_ago in range(0, 84, 4):
+            self._ship(product, 10, days_ago)
+        tmpl = product.product_tmpl_id
+        before = tmpl._fmcg_demand_stats()
+        self.assertGreater(before[0], 0)
+        other = self.env['res.company'].create({'name': 'Other Co'})
+        self.env['stock.move'].search([('product_id', '=', product.id)]).sudo().write(
+            {'company_id': other.id})
+        self.env.flush_all()
+        self.assertEqual(tmpl._fmcg_demand_stats(), (0.0, 0.0))
+
+    def test_apply_reactivates_archived_rule(self):
+        product, seller = self._product(onhand=1000)
+        self._measured_seller(seller)
+        for days_ago in range(0, 84, 4):
+            self._ship(product, 10, days_ago)
+        tmpl = product.product_tmpl_id
+        manager = self._create_user('fmcg_stock_manager2', ['stock.group_stock_manager'])
+        tmpl.with_user(manager).action_fmcg_apply_reorder_rule()
+        Orderpoint = self.env['stock.warehouse.orderpoint'].with_context(active_test=False)
+        rule = Orderpoint.search([('product_id', '=', product.id)])
+        rule.write({'active': False, 'product_min_qty': 0, 'product_max_qty': 0})
+        tmpl.with_user(manager).action_fmcg_apply_reorder_rule()
+        rules = Orderpoint.search([('product_id', '=', product.id)])
+        self.assertEqual(rules, rule)
+        self.assertTrue(rule.active)
+        self.assertEqual(rule.product_min_qty, math.ceil(tmpl.fmcg_reorder_point))

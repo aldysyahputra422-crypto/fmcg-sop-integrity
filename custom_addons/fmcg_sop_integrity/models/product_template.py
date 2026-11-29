@@ -55,6 +55,7 @@ class ProductTemplate(models.Model):
         start = today - timedelta(days=days - 1)
         moves = self.env['stock.move'].sudo().search([
             ('state', '=', 'done'),
+            ('company_id', '=', self.env.company.id),
             ('location_dest_id.usage', '=', 'customer'),
             ('product_id', 'in', self.product_variant_ids.ids),
             ('date', '>=', fields.Datetime.to_datetime(start)),
@@ -117,13 +118,14 @@ class ProductTemplate(models.Model):
         for tmpl in self:
             minimum = math.ceil(tmpl.fmcg_reorder_point)
             for product in tmpl.product_variant_ids:
-                rule = orderpoints.search([
+                rule = orderpoints.with_context(active_test=False).search([
                     ('product_id', '=', product.id),
                     ('warehouse_id', '=', warehouse.id),
                     ('location_id', '=', warehouse.lot_stock_id.id),
                 ], limit=1)
                 if rule:
                     rule.write({
+                        'active': True,
                         'product_min_qty': minimum,
                         'product_max_qty': max(rule.product_max_qty, minimum),
                     })
