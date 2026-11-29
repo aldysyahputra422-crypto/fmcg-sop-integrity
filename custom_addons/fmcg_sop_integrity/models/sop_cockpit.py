@@ -374,6 +374,19 @@ class FmcgSopExceptionBackfill(models.Model):
 # ---- demo history (cockpit demo database only) -----------------------------------------
 
 DEMO_HISTORY_PARAM = 'fmcg_sop_integrity.demo_history_done'
+# separate marker: the trend history can be added to a database generated before it existed
+DEMO_TREND_PARAM = 'fmcg_sop_integrity.demo_trend_done'
+# Blocked attempts per earlier month (offset from the current month), oldest first:
+# ('margin', units) = yogurt quoted at cost + 4%; ('forecast', units) = UHT above 150% of the
+# 500 cap (limit 750), quoted to a customer with no other UHT order, so the guard's month
+# total is the quotation alone, as it would have been in the earlier month.
+DEMO_TREND_PLAN = (
+    (-5, (('margin', 24),)),
+    (-4, (('margin', 36), ('forecast', 760))),
+    (-3, (('forecast', 770), ('margin', 30), ('margin', 48))),
+    (-2, (('margin', 20), ('forecast', 765))),
+    (-1, (('forecast', 772), ('margin', 40), ('forecast', 758))),
+)
 DEMO_HISTORY_WEEKS = 12
 # Weekly units per demo product, oldest week first. Deterministic, varied (sigma > 0), and
 # <= 5 orders x max < the monthly forecast cap of the product (500 / 300 / 400).
@@ -547,25 +560,101 @@ class FmcgSopDemoHistory(models.Model):
             self._demo_set_stock(product, lot, max(0, int(rop * 0.7) - others))
 
     @api.model
+    def _demo_backdate_rows(self, rows, when):
+        """Demo-only, like `_demo_backdate`: move register rows and their chatter to `when`."""
+        self.env.flush_all()
+        cr = self.env.cr
+        cr.execute("UPDATE fmcg_sop_exception SET create_date=%s, last_attempt=%s, "
+                   "approved_on=CASE WHEN approved_on IS NULL THEN NULL ELSE %s END "
+                   "WHERE id IN %s", (when, when, when + timedelta(days=1), tuple(rows.ids)))
+        cr.execute("UPDATE mail_message SET date=%s WHERE model='fmcg.sop.exception' "
+                   "AND res_id IN %s", (when, tuple(rows.ids)))
+        self.env.invalidate_all()
+
+    @api.model
+    def _demo_trend_close(self, rows, sales, manager):
+        """The salesperson requests an override, the sales manager rejects it (real flow)."""
+        for row in rows:
+            row.with_user(sales).action_request_override()
+            row.with_user(manager).action_reject()
+
+    @api.model
+    def _demo_trend_attempt(self, kind, qty, products, sales, manager):
+        """One blocked attempt by the demo salesperson, rejected by the sales manager.
+        The block is decided by the sale guard's own rule check (`_fmcg_sop_failures`) and
+        written by the register's own writer, in this transaction: the guard's usual
+        separate cursor commits rows that this (repeatable-read) transaction cannot see,
+        so they could not be requested, rejected and back-dated here."""
+        if kind == 'margin':
+            product = products['demo_product_yogurt']
+            customer = self._demo_ref('demo_customer_minimarket')
+            price = round(product.standard_price * 1.04)
+        else:
+            product = products['demo_product_uht']
+            customer = self._demo_ref('demo_customer_grosir')
+            price = product.list_price
+        order = self.env['sale.order'].with_user(sales).with_context(
+            tracking_disable=True).create({
+                'partner_id': customer.id, 'user_id': sales.id,
+                'order_line': [Command.create({
+                    'product_id': product.id, 'product_uom_qty': qty, 'price_unit': price})],
+            })
+        failures = order._fmcg_sop_failures()
+        if not failures:
+            raise UserError(_("Demo trend: order %s was not blocked.", order.name))
+        self.with_user(sales)._fmcg_write_failures(order, failures)
+        rows = self.sudo().search([('res_model', '=', 'sale.order'), ('res_id', '=', order.id)])
+        self._demo_trend_close(rows, sales, manager)
+        return order.sudo(), rows
+
+    @api.model
+    def _demo_history_trend(self, products):
+        """Blocked attempts in each of the previous months, so the trend chart has history.
+        They go through the real guard and the real request/reject flow, then the order and
+        its rows are back-dated into their month (demo-only SQL, as for the deliveries)."""
+        sales = self._demo_ref('demo_user_sales')
+        manager = self._demo_ref('demo_user_sales_manager')
+        if not sales or not manager:
+            return
+        for offset, attempts in DEMO_TREND_PLAN:
+            start = self.with_user(sales)._cockpit_month_start(offset)
+            for i, (kind, qty) in enumerate(attempts):
+                when = start + timedelta(days=4 + 8 * i, hours=10)  # 5th, 13th, 21st, ~10:00
+                order, rows = self._demo_trend_attempt(kind, qty, products, sales, manager)
+                self._demo_backdate(order, when)
+                if rows:
+                    self._demo_backdate_rows(rows, when)
+
+    @api.model
     def _demo_generate_history(self):
-        """Believable month of data for the cockpit demo; runs once (marker parameter)."""
+        """Believable data for the cockpit demo. Each part runs once per database (marker
+        parameters): the month of history, then the trend history of earlier months."""
         params = self.env['ir.config_parameter'].sudo()
-        if params.get_param(DEMO_HISTORY_PARAM):
+        history_done = params.get_param(DEMO_HISTORY_PARAM)
+        trend_done = params.get_param(DEMO_TREND_PARAM)
+        if history_done and trend_done:
             return False
         customer = self._demo_ref('demo_customer_sumber_rejeki')
         products = {key: self._demo_ref(key) for key in DEMO_WEEKLY_QTY}
         if not customer or not all(products.values()):
             return False  # no demo data in this database
-        # healthy stock first: enough for the history plus what must remain
-        for key, product in products.items():
-            lot = self._demo_ref(DEMO_LOTS[key])
-            needed = sum(DEMO_WEEKLY_QTY[key]) + DEMO_REMAINING[key]
-            if self._demo_lot_qty(lot) < needed:
-                self._demo_set_stock(product, lot, needed)
-        self._demo_history_orders(customer, products)
-        self._demo_history_open_order(products)
-        self._demo_history_incoming(products)
-        self._demo_history_stock_alert(products)
-        self._demo_history_request_override()
-        params.set_param(DEMO_HISTORY_PARAM, fields.Datetime.to_string(fields.Datetime.now()))
+        now = fields.Datetime.to_string(fields.Datetime.now())
+        if not history_done:
+            # healthy stock first: enough for the history plus what must remain
+            for key, product in products.items():
+                lot = self._demo_ref(DEMO_LOTS[key])
+                needed = sum(DEMO_WEEKLY_QTY[key]) + DEMO_REMAINING[key]
+                if self._demo_lot_qty(lot) < needed:
+                    self._demo_set_stock(product, lot, needed)
+            self._demo_history_orders(customer, products)
+            self._demo_history_open_order(products)
+            self._demo_history_incoming(products)
+            self._demo_history_stock_alert(products)
+            self._demo_history_request_override()
+            params.set_param(DEMO_HISTORY_PARAM, now)
+        if not trend_done:
+            self._demo_history_trend(products)
+            params.set_param(DEMO_TREND_PARAM, now)
+        # rows written before amount_at_block existed (no-op on a fresh database)
+        self._fmcg_backfill_amounts()
         return True

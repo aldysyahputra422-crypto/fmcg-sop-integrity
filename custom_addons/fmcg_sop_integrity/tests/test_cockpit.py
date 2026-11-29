@@ -473,8 +473,10 @@ class TestCockpit(FmcgCommon):
         Exc = self.env['fmcg.sop.exception']
         param = self.env['ir.config_parameter'].sudo()
         param.set_param('fmcg_sop_integrity.demo_history_done', '')
+        param.set_param('fmcg_sop_integrity.demo_trend_done', '')
         steps = ['_demo_history_orders', '_demo_history_open_order', '_demo_history_incoming',
-                 '_demo_history_stock_alert', '_demo_history_request_override']
+                 '_demo_history_stock_alert', '_demo_history_request_override',
+                 '_demo_history_trend', '_fmcg_backfill_amounts']
         patches = [patch.object(type(Exc), name, autospec=True) for name in steps]
         mocks = [p.start() for p in patches]
         for p in patches:
@@ -491,3 +493,41 @@ class TestCockpit(FmcgCommon):
         for mock in mocks:
             self.assertEqual(mock.call_count, 1)
         self.assertTrue(param.get_param('fmcg_sop_integrity.demo_history_done'))
+        self.assertTrue(param.get_param('fmcg_sop_integrity.demo_trend_done'))
+        # a database generated before the trend history gets only the trend part
+        param.set_param('fmcg_sop_integrity.demo_trend_done', '')
+        with patch.object(type(Exc), '_demo_ref', return_value=self.product_uht), \
+                patch.object(type(Exc), '_demo_lot_qty', return_value=10 ** 6):
+            self.assertTrue(Exc._demo_generate_history())
+        self.assertEqual([m.call_count for m in mocks], [1, 1, 1, 1, 1, 2, 2])
+
+    def test_demo_history_trend(self):
+        # runs the real guards on the demo records; skipped on a database without demo data
+        Exc = self.env['fmcg.sop.exception']
+        products = {key: Exc._demo_ref(key) for key in (
+            'demo_product_uht', 'demo_product_yogurt', 'demo_product_icecream')}
+        if not all(products.values()) or not Exc._demo_ref('demo_user_sales_manager'):
+            self.skipTest("no demo data in this database")
+        before = Exc.sudo().search([]).ids
+        Exc._demo_history_trend(products)
+        self.env.invalidate_all()
+        rows = Exc.sudo().search([('id', 'not in', before)])
+        self.assertEqual(len(rows), 11)
+        self.assertEqual(set(rows.mapped('state')), {'rejected'})
+        self.assertEqual(set(rows.mapped('rule')), {'margin', 'forecast'})
+        self.assertTrue(all(r.amount_at_block > 0 for r in rows))
+        sales = Exc._demo_ref('demo_user_sales')
+        months = {Exc.with_user(sales)._cockpit_local(r.create_date).strftime('%Y-%m')
+                  for r in rows}
+        expected = {Exc.with_user(sales)._cockpit_local(
+            Exc.with_user(sales)._cockpit_month_start(o) + timedelta(days=2)).strftime('%Y-%m')
+            for o in range(-5, 0)}
+        self.assertEqual(months, expected)
+        orders = self.env['sale.order'].browse(rows.mapped('res_id'))
+        self.assertEqual(set(orders.mapped('state')), {'draft'})
+        for row in rows.filtered(lambda r: r.rule == 'forecast'):
+            # the month total is the quotation alone, not this month's other orders
+            order = orders.browse(row.res_id)
+            self.assertEqual(row.measured_value, order.order_line.product_uom_qty)
+        trend = Exc.with_user(sales).cockpit_data('month')['trend']
+        self.assertTrue(all(sum(t['counts'].values()) for t in trend[:5]))

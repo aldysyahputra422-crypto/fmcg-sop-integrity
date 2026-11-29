@@ -116,19 +116,19 @@
         <field name="partner_id" ref="demo_vendor_kud"/>
         <field name="product_tmpl_id" model="product.template" search="[('name','=','Chilled Yogurt 150 g')]"/>
         <field name="price">5500</field>
-        <field name="delay">7</field>
-        <field name="fmcg_delivery_count">4</field>
-        <field name="fmcg_actual_lead_time">6.5</field>
-        <field name="fmcg_lead_time_variance">2.25</field>
+        <field name="delay">8</field>
+        <field name="fmcg_delivery_count">5</field>
+        <field name="fmcg_actual_lead_time">8.2</field>
+        <field name="fmcg_lead_time_variance">6.76</field>
     </record>
     <record id="demo_seller_kemasan_icecream" model="product.supplierinfo">
         <field name="partner_id" ref="demo_vendor_kemasan"/>
         <field name="product_tmpl_id" model="product.template" search="[('name','=','Ice Cream Cup 100 ml')]"/>
         <field name="price">4000</field>
-        <field name="delay">7</field>
-        <field name="fmcg_delivery_count">4</field>
-        <field name="fmcg_actual_lead_time">6.5</field>
-        <field name="fmcg_lead_time_variance">2.25</field>
+        <field name="delay">4</field>
+        <field name="fmcg_delivery_count">6</field>
+        <field name="fmcg_actual_lead_time">4.1</field>
+        <field name="fmcg_lead_time_variance">0.49</field>
     </record>
 
     <!-- ============ Customers ============ -->
