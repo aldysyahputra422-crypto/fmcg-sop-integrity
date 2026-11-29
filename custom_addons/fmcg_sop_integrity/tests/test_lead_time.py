@@ -88,12 +88,63 @@ class TestLeadTime(FmcgCommon):
         self.assertEqual(backorder.state, 'done')
         self.assertEqual(self.plain_seller.fmcg_delivery_count, 2)
 
-    def test_no_seller_row_creates_nothing(self):
+    def test_auto_created_seller_gets_first_sample(self):
         vendor2 = self.env['res.partner'].create({'name': 'Other Vendor'})
-        po = self._confirmed_po(vendor2)
-        # Odoo itself may add a supplierinfo row on PO confirmation; remove it
-        # so the receipt meets a vendor with no row for the product.
-        self.env['product.supplierinfo'].search([('partner_id', '=', vendor2.id)]).unlink()
+        po = self._confirmed_po(vendor2)  # purchase_stock auto-creates the row
+        self._receive(po.picking_ids, 10)
+        sellers = self.env['product.supplierinfo'].search([('partner_id', '=', vendor2.id)])
+        self.assertEqual(len(sellers), 1)
+        self.assertEqual(sellers.fmcg_delivery_count, 1)
+        self.assertAlmostEqual(sellers.fmcg_actual_lead_time, 5.0, places=1)
+        self.assertEqual(sellers.delay, 5)
+
+    def test_contact_po_updates_company_seller(self):
+        contact = self.env['res.partner'].create({
+            'name': 'Vendor Contact', 'parent_id': self.vendor.id, 'type': 'contact'})
+        po = self._confirmed_po(contact)
+        self._receive(po.picking_ids, 10)
+        self.assertEqual(self.plain_seller.fmcg_delivery_count, 1)
+        self.assertEqual(self.plain_seller.delay, 5)
+
+    def test_other_variant_row_untouched(self):
+        attribute = self.env['product.attribute'].create({
+            'name': 'Size', 'create_variant': 'always',
+            'value_ids': [(0, 0, {'name': 'S'}), (0, 0, {'name': 'L'})],
+        })
+        template = self.env['product.template'].create({
+            'name': 'Tea', 'type': 'consu', 'is_storable': True,
+            'attribute_line_ids': [(0, 0, {
+                'attribute_id': attribute.id, 'value_ids': [(6, 0, attribute.value_ids.ids)]})],
+        })
+        small, large = template.product_variant_ids
+        other_variant_row = self.env['product.supplierinfo'].create({
+            'partner_id': self.vendor.id, 'product_tmpl_id': template.id,
+            'product_id': large.id, 'price': 100, 'delay': 7,
+        })
+        template_row = self.env['product.supplierinfo'].create({
+            'partner_id': self.vendor.id, 'product_tmpl_id': template.id,
+            'price': 100, 'delay': 7,
+        })
+        po = self.env['purchase.order'].create({
+            'partner_id': self.vendor.id,
+            'order_line': [(0, 0, {'product_id': small.id, 'product_qty': 10, 'price_unit': 100})],
+        })
+        po.button_confirm()
+        po.write({'date_approve': fields.Datetime.now() - timedelta(days=5)})
+        self.env.flush_all()
         self._receive(po.picking_ids, 10)
         self.assertEqual(po.picking_ids.state, 'done')
-        self.assertFalse(self.env['product.supplierinfo'].search([('partner_id', '=', vendor2.id)]))
+        self.assertEqual(other_variant_row.fmcg_delivery_count, 0)
+        self.assertEqual(template_row.fmcg_delivery_count, 1)
+
+    def test_other_company_row_untouched(self):
+        company2 = self.env['res.company'].create({'name': 'Second Co 2'})
+        other_company_row = self.env['product.supplierinfo'].create({
+            'partner_id': self.vendor.id,
+            'product_tmpl_id': self.product_plain.product_tmpl_id.id,
+            'company_id': company2.id, 'price': 100, 'delay': 7,
+        })
+        po = self._confirmed_po(self.vendor)
+        self._receive(po.picking_ids, 10)
+        self.assertEqual(self.plain_seller.fmcg_delivery_count, 1)
+        self.assertEqual(other_company_row.fmcg_delivery_count, 0)

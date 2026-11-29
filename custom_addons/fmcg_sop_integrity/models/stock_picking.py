@@ -93,9 +93,13 @@ class StockPicking(models.Model):
                 lambda p: p.state == 'done' and p.picking_type_code == 'incoming'
                 and p.purchase_id.date_approve and not p.return_id and p.date_done):
             days = (picking.date_done - picking.purchase_id.date_approve).total_seconds() / 86400
+            received = picking.move_ids.filtered(lambda m: m.state == 'done').product_id
+            partner = picking.purchase_id.partner_id
             sellers = self.env['product.supplierinfo'].sudo().search([
-                ('partner_id', '=', picking.purchase_id.partner_id.id),
-                ('product_tmpl_id', 'in', picking.move_ids.product_id.product_tmpl_id.ids),
+                ('partner_id', 'in', (partner | partner.commercial_partner_id).ids),
+                ('product_tmpl_id', 'in', received.product_tmpl_id.ids),
+                '|', ('product_id', '=', False), ('product_id', 'in', received.ids),
+                ('company_id', 'in', [False, picking.company_id.id]),
             ])
             sellers._fmcg_register_lead_time(days)
         return res
