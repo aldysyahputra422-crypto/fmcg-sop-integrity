@@ -29,7 +29,7 @@ class StockPicking(models.Model):
         self.ensure_one()
         failures = []
         customer = self.partner_id.commercial_partner_id.sudo()
-        if not self.fmcg_credit_released:
+        if customer and not self.fmcg_credit_released:
             failures += self._fmcg_credit_failures(customer)
         failures += self._fmcg_shelf_life_failures(customer)
         return failures
@@ -64,7 +64,8 @@ class StockPicking(models.Model):
 
     def _fmcg_shelf_life_failures(self, customer):
         failures = []
-        required = customer.fmcg_min_shelf_life_days
+        required = customer.fmcg_min_shelf_life_days if customer else \
+            self.env['res.partner'].default_get(['fmcg_min_shelf_life_days'])['fmcg_min_shelf_life_days']
         today = fields.Date.context_today(self)
         for line in self.move_line_ids.filtered(
                 lambda l: l.product_id.use_expiration_date and l.quantity > 0):
@@ -75,7 +76,7 @@ class StockPicking(models.Model):
             if expiry and remaining >= required:
                 continue
             failures.append({
-                'rule': 'shelf_life', 'partner_id': customer.id,
+                'rule': 'shelf_life', 'partner_id': customer.id or False,
                 'product_id': line.product_id.id,
                 'measured_value': remaining, 'threshold': required,
                 'message': _(

@@ -149,3 +149,15 @@ class TestDeliveryHolds(FmcgCommon):
         self.assertIn(self.customer_mt, found)
         self.assertNotIn(self.vendor, found)
         self.assertEqual(self.customer_mt.fmcg_overdue_amount, 1000)
+
+    def test_no_partner_delivery_skips_credit(self):
+        picking = self._delivery(self.env['res.partner'], self._lot(40))
+        self._validate(picking)
+        self.assertEqual(picking.state, 'done')
+
+    def test_no_partner_short_lot_blocked(self):
+        picking = self._delivery(self.env['res.partner'], self._lot(10))
+        self.assertEqual(self._blocked_rules(picking), {'shelf_life'})
+        row = self._exceptions(picking)
+        self.assertFalse(row.partner_id)
+        self.assertEqual(row.threshold, 30)
