@@ -1,8 +1,10 @@
 from collections import defaultdict
+from datetime import datetime
 
+import pytz
 from dateutil.relativedelta import relativedelta
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
@@ -29,10 +31,19 @@ class SaleOrder(models.Model):
             raise UserError("\n".join(messages))
         return super().action_confirm()
 
-    def write(self, vals):
-        if 'is_sop_manager_approved' in vals and not self.env.su \
+    def _check_sop_approval_right(self, vals):
+        if vals.get('is_sop_manager_approved') and not self.env.su \
                 and not self.env.user.has_group('sales_team.group_sale_manager'):
             raise AccessError(_("Only a sales manager can approve an order past the S&OP guard."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._check_sop_approval_right(vals)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._check_sop_approval_right(vals)
         if 'order_line' in vals:
             vals = dict(vals, is_sop_manager_approved=vals.get('is_sop_manager_approved', False))
         return super().write(vals)
@@ -67,9 +78,16 @@ class SaleOrder(models.Model):
         return failures
 
     def _fmcg_forecast_failures(self, lines):
-        today = fields.Date.context_today(self)
-        start = fields.Datetime.to_datetime(today.replace(day=1))
-        end = start + relativedelta(months=1)
+        # calendar month in the user's timezone, as naive UTC bounds for date_order
+        tz = pytz.timezone(self.env.user.tz or 'UTC')
+        now_local = pytz.utc.localize(fields.Datetime.now()).astimezone(tz)
+        first = datetime(now_local.year, now_local.month, 1)
+
+        def to_utc(naive_local):
+            return tz.localize(naive_local).astimezone(pytz.utc).replace(tzinfo=None)
+
+        start = to_utc(first)
+        end = to_utc(first + relativedelta(months=1))
         this_qty = defaultdict(float)
         for line in lines:
             product = line.product_id
@@ -78,9 +96,9 @@ class SaleOrder(models.Model):
                     line.product_uom_qty, product.uom_id)
         failures = []
         for product, qty in this_qty.items():
-            confirmed = self.env['sale.order.line'].search([
+            confirmed = self.env['sale.order.line'].sudo().search([
                 ('product_id', '=', product.id),
-                ('state', 'in', ('sale', 'done')),
+                ('state', '=', 'sale'),
                 ('order_id', '!=', self.id),
                 ('order_id.partner_id', 'child_of', self.partner_id.commercial_partner_id.id),
                 ('order_id.date_order', '>=', start),
@@ -100,3 +118,34 @@ class SaleOrder(models.Model):
                                  qty=total, limit=limit),
                 })
         return failures
+
+
+class SaleOrderLine(models.Model):
+    _inherit = 'sale.order.line'
+
+    _SOP_WATCHED = ('product_id', 'product_uom_qty', 'product_uom', 'price_unit', 'discount')
+
+    def _fmcg_reset_approval(self):
+        orders = self.order_id.filtered(
+            lambda o: o.is_sop_manager_approved and o.state in ('draft', 'sent'))
+        if orders:
+            orders.sudo().write({'is_sop_manager_approved': False})
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._fmcg_reset_approval()
+        return lines
+
+    def write(self, vals):
+        res = super().write(vals)
+        if any(f in vals for f in self._SOP_WATCHED):
+            self._fmcg_reset_approval()
+        return res
+
+    def unlink(self):
+        orders = self.order_id
+        res = super().unlink()
+        orders.filtered(lambda o: o.is_sop_manager_approved and o.state in ('draft', 'sent')) \
+            .sudo().write({'is_sop_manager_approved': False})
+        return res

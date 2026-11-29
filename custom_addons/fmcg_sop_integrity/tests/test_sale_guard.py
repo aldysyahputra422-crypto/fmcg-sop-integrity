@@ -1,5 +1,7 @@
 from dateutil.relativedelta import relativedelta
 
+from freezegun import freeze_time
+
 from odoo import fields
 from odoo.exceptions import AccessError
 
@@ -134,3 +136,40 @@ class TestSaleGuard(FmcgCommon):
         self.assertEqual(good.state, 'draft')
         self.assertFalse(self._exceptions(good))
         self.assertEqual(self._rules(bad), ['margin'])
+
+    def test_forecast_counts_other_salesmen_orders(self):
+        other = self._create_user('fmcg_salesman2', ['sales_team.group_sale_salesman'])
+        so = self.env['sale.order'].with_user(other).create({
+            'partner_id': self.customer_mt.id,
+            'order_line': [(0, 0, {'product_id': self.product_uht.id,
+                                   'product_uom_qty': 100, 'price_unit': 4000})],
+        })
+        so.action_confirm()
+        self.env.flush_all()
+        new = self._so(60, 4000)
+        self._assert_blocked(new.action_confirm)
+        self.assertEqual(self._rules(new), ['forecast'])
+
+    def test_salesman_cannot_create_preapproved(self):
+        with self.assertRaises(AccessError):
+            self.env['sale.order'].with_user(self.salesman).create({
+                'partner_id': self.customer_mt.id,
+                'is_sop_manager_approved': True,
+            })
+
+    def test_direct_line_edit_resets_approval(self):
+        so = self._so(1, 3200)
+        so.with_user(self.sale_manager).write({'is_sop_manager_approved': True})
+        so.order_line.write({'price_unit': 4000})
+        self.assertFalse(so.is_sop_manager_approved)
+
+    @freeze_time('2026-11-15 05:00:00')
+    def test_forecast_month_bound_uses_user_tz(self):
+        self.salesman.sudo().tz = 'Asia/Jakarta'
+        old = self._confirmed(100)
+        # 1 Nov 00:30 Jakarta == 31 Oct 17:30 UTC: still November locally
+        old.sudo().write({'date_order': '2026-10-31 17:30:00'})
+        self.env.flush_all()
+        so = self._so(60, 4000)
+        self._assert_blocked(so.action_confirm)
+        self.assertEqual(self._rules(so), ['forecast'])
