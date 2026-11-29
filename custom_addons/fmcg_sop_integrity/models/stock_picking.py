@@ -1,0 +1,87 @@
+from odoo import _, fields, models
+from odoo.exceptions import UserError
+from odoo.tools import float_compare
+
+
+class StockPicking(models.Model):
+    _inherit = 'stock.picking'
+
+    fmcg_credit_released = fields.Boolean(
+        string="Credit Released", copy=False, readonly=True, tracking=True,
+        help="Set when an accounting manager approved this delivery past the credit and "
+             "overdue holds. Shelf-life holds still apply.")
+
+    def button_validate(self):
+        messages = []
+        for picking in self.filtered(
+                lambda p: p.picking_type_code == 'outgoing'
+                and p.location_dest_id.usage == 'customer'):
+            failures = picking._fmcg_delivery_failures()
+            if failures:
+                self.env['fmcg.sop.exception']._log_failures(picking, failures)
+                messages += [f['message'] for f in failures]
+        if messages:
+            raise UserError("\n".join(messages))
+        return super().button_validate()
+
+    def _fmcg_delivery_failures(self):
+        """Return the list of delivery hold failures (register row dicts) for this picking."""
+        self.ensure_one()
+        failures = []
+        customer = self.partner_id.commercial_partner_id.sudo()
+        if not self.fmcg_credit_released:
+            failures += self._fmcg_credit_failures(customer)
+        failures += self._fmcg_shelf_life_failures(customer)
+        return failures
+
+    def _fmcg_credit_failures(self, customer):
+        failures = []
+        today = fields.Date.context_today(self)
+        overdue = customer._fmcg_overdue_invoices()
+        if overdue:
+            days = max((today - d).days for d in overdue.mapped('invoice_date_due'))
+            failures.append({
+                'rule': 'overdue', 'partner_id': customer.id, 'product_id': False,
+                'measured_value': days, 'threshold': customer.fmcg_max_overdue_days,
+                'message': _(
+                    "%(picking)s: customer %(partner)s has overdue invoices "
+                    "(oldest %(days)s days past due, limit %(limit)s)",
+                    picking=self.name, partner=customer.display_name, days=days,
+                    limit=customer.fmcg_max_overdue_days),
+            })
+        if customer.use_partner_credit_limit and float_compare(
+                customer.credit, customer.credit_limit,
+                precision_rounding=self.company_id.currency_id.rounding) > 0:
+            failures.append({
+                'rule': 'credit', 'partner_id': customer.id, 'product_id': False,
+                'measured_value': customer.credit, 'threshold': customer.credit_limit,
+                'message': _(
+                    "%(picking)s: receivable %(credit)s exceeds credit limit %(limit)s",
+                    picking=self.name, credit="{:,.2f}".format(customer.credit),
+                    limit="{:,.2f}".format(customer.credit_limit)),
+            })
+        return failures
+
+    def _fmcg_shelf_life_failures(self, customer):
+        failures = []
+        required = customer.fmcg_min_shelf_life_days
+        today = fields.Date.context_today(self)
+        for line in self.move_line_ids.filtered(
+                lambda l: l.product_id.use_expiration_date and l.quantity > 0):
+            lot = line.lot_id
+            expiry = lot.expiration_date
+            remaining = (fields.Datetime.context_timestamp(self, expiry).date() - today).days \
+                if expiry else 0
+            if expiry and remaining >= required:
+                continue
+            failures.append({
+                'rule': 'shelf_life', 'partner_id': customer.id,
+                'product_id': line.product_id.id,
+                'measured_value': remaining, 'threshold': required,
+                'message': _(
+                    "%(picking)s: lot %(lot)s of %(product)s has %(days)s days shelf life "
+                    "left, customer requires %(required)s",
+                    picking=self.name, lot=lot.name or _("(none)"),
+                    product=line.product_id.display_name, days=remaining, required=required),
+            })
+        return failures
