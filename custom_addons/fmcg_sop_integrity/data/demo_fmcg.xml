@@ -3,12 +3,19 @@
     <!-- Fictional East Java FMCG demo scenarios. Dates are relative to the load day. -->
 
     <!-- ============ Products ============ -->
+    <record id="demo_categ_perishables" model="product.category">
+        <field name="name">FMCG Perishables</field>
+        <field name="parent_id" ref="product.product_category_all"/>
+        <field name="removal_strategy_id" ref="product_expiry.removal_fefo"/>
+    </record>
+
     <record id="demo_product_uht" model="product.product">
         <field name="name">UHT Milk 200 ml</field>
         <field name="type">consu</field>
         <field name="is_storable" eval="True"/>
         <field name="tracking">lot</field>
         <field name="use_expiration_date" eval="True"/>
+        <field name="categ_id" ref="demo_categ_perishables"/>
         <field name="uom_id" ref="uom.product_uom_unit"/>
         <field name="uom_po_id" ref="uom.product_uom_unit"/>
         <field name="sale_ok" eval="True"/>
@@ -23,6 +30,7 @@
         <field name="is_storable" eval="True"/>
         <field name="tracking">lot</field>
         <field name="use_expiration_date" eval="True"/>
+        <field name="categ_id" ref="demo_categ_perishables"/>
         <field name="uom_id" ref="uom.product_uom_unit"/>
         <field name="uom_po_id" ref="uom.product_uom_unit"/>
         <field name="sale_ok" eval="True"/>
@@ -37,6 +45,7 @@
         <field name="is_storable" eval="True"/>
         <field name="tracking">lot</field>
         <field name="use_expiration_date" eval="True"/>
+        <field name="categ_id" ref="demo_categ_perishables"/>
         <field name="uom_id" ref="uom.product_uom_unit"/>
         <field name="uom_po_id" ref="uom.product_uom_unit"/>
         <field name="sale_ok" eval="True"/>
