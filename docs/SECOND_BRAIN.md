@@ -26,7 +26,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 - Test: `venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -u fmcg_sop_integrity --test-tags /fmcg_sop_integrity --http-port 8070 --stop-after-init`
 - Demo: `fmcg_dev` was created WITHOUT demo data. The demo is loaded once with `odoo.tools.convert.convert_file` in `odoo-bin shell` (command in README). `force_demo` is NOT used (superseded: it fails on this DB, see verified facts). Not idempotent.
 - Demo logins: `sales.demo`, `salesmgr.demo`, `finance.demo`, password `demo` (local demo only).
-- Git: local commits only, no remote yet (gh is logged in; repo name/visibility needs user OK). Never stage `odoo/`, `venv/`, `odoo.conf`, `.superpowers/`.
+- Git: remote `origin` = https://github.com/aldysyahputra422-crypto/fmcg-sop-integrity (public). `main` + `feat/fmcg-sop-integrity` pushed 2026-11-29; PR #1 open: https://github.com/aldysyahputra422-crypto/fmcg-sop-integrity/pull/1
 - Commit trailer used for this branch: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (as set in the brief).
 - psql: `/Applications/Postgres.app/Contents/Versions/latest/bin/psql`.
 
