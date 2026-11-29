@@ -86,3 +86,16 @@ class StockPicking(models.Model):
                     product=line.product_id.display_name, days=remaining, required=required),
             })
         return failures
+
+    def _action_done(self):
+        res = super()._action_done()
+        for picking in self.filtered(
+                lambda p: p.state == 'done' and p.picking_type_code == 'incoming'
+                and p.purchase_id.date_approve and not p.return_id and p.date_done):
+            days = (picking.date_done - picking.purchase_id.date_approve).total_seconds() / 86400
+            sellers = self.env['product.supplierinfo'].sudo().search([
+                ('partner_id', '=', picking.purchase_id.partner_id.id),
+                ('product_tmpl_id', 'in', picking.move_ids.product_id.product_tmpl_id.ids),
+            ])
+            sellers._fmcg_register_lead_time(days)
+        return res
