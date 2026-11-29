@@ -30,6 +30,7 @@ export class FmcgCopilot extends Component {
     static props = {
         openRecords: Function, // (model, ids, label) -> drill-down of the parent cockpit
         onClose: { type: Function, optional: true },
+        onEscape: { type: Function, optional: true }, // Esc anywhere inside the panel
     };
 
     setup() {
@@ -142,8 +143,8 @@ export class FmcgCopilot extends Component {
     }
 
     onPanelKeydown(ev) {
-        if (ev.key === "Escape" && this.props.onClose) {
-            this.props.onClose();
+        if (ev.key === "Escape" && this.props.onEscape) {
+            this.props.onEscape(ev);
         }
     }
 

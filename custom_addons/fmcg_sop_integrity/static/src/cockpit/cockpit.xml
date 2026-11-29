@@ -138,7 +138,7 @@
                                 t-att-title="state.copilotOpen ? 'Hide S&amp;OP Copilot' : 'Open S&amp;OP Copilot'"
                                 t-att-aria-expanded="state.copilotOpen ? 'true' : 'false'"
                                 aria-controls="o_fmcg_copilot_panel"
-                                t-on-click="toggleCopilot">
+                                t-ref="chatToggle" t-on-click="toggleCopilot">
                             <t t-call="fmcg_sop_integrity.CockpitIcon"><t t-set="icon" t-value="'chat'"/></t>
                         </button>
                     </header>
@@ -304,7 +304,7 @@
                              aria-hidden="true" t-on-click="closeCopilot"/>
                         <aside class="o_fmcg_copilot_slot" t-att-aria-hidden="state.copilotOpen ? 'false' : 'true'"
                                t-att-inert="!state.copilotOpen">
-                            <FmcgCopilot openRecords="openForCopilot" onClose="closeCopilot"/>
+                            <FmcgCopilot openRecords="openForCopilot" onClose="closeCopilot" onEscape="escapeCopilot"/>
                         </aside>
                     </div>
                 </main>

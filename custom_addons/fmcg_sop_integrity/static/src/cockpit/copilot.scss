@@ -123,6 +123,7 @@
     .o_fmcg_cp_log {
         flex: 1 1 auto;
         min-height: 0;
+        overflow-x: hidden; // the tail mask pokes past the side padding
         overflow-y: auto;
         overscroll-behavior: contain;
         padding: calc(var(--cp-header-h) + 8px) 16px 12px;
@@ -206,8 +207,8 @@
         }
 
         &::after {
-            right: -26px;
-            width: 26px;
+            right: -10px; // stays inside the log's 16px side padding
+            width: 10px;
             background: var(--cp-paper);
             border-bottom-left-radius: 10px;
         }
@@ -222,8 +223,8 @@
         }
 
         &::after {
-            left: -26px;
-            width: 26px;
+            left: -10px; // stays inside the log's 16px side padding
+            width: 10px;
             background: var(--cp-paper);
             border-bottom-right-radius: 10px;
         }

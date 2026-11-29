@@ -125,7 +125,17 @@ export class FmcgCockpit extends Component {
         };
         this.onResize = () => this.measureTop();
         this.openForCopilot = (model, ids, label) => this.openRecords(label, model, ids);
-        this.closeCopilot = () => this.setCopilotOpen(false);
+        this.toggleRef = useRef("chatToggle");
+        this.pendingFocus = null; // "input" | "toggle", applied after the next patch
+        this.closeCopilot = () => this.setCopilotOpen(false, true);
+        // Esc closes only the slide-over drawer; the docked column keeps ✕/toggle for that.
+        this.escapeCopilot = (ev) => {
+            if (!this.state.copilotWide && this.state.copilotOpen) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.setCopilotOpen(false, true);
+            }
+        };
 
         onWillStart(() => loadBundle("web.chartjs_lib"));
         onMounted(() => {
@@ -151,6 +161,11 @@ export class FmcgCockpit extends Component {
         useEffect(
             () => this.measureTop(),
             () => [this.state.data, this.state.copilotWide]
+        );
+        // Focus hand-off once the slot is visible / hidden (inert is updated by the patch).
+        useEffect(
+            () => this.applyPendingFocus(),
+            () => [this.state.copilotOpen]
         );
     }
 
@@ -392,7 +407,15 @@ export class FmcgCockpit extends Component {
         }
     }
 
-    setCopilotOpen(open) {
+    /**
+     * @param {boolean} open
+     * @param {boolean} [moveFocus] user-initiated: drawer opening focuses the input,
+     *   any close returns focus to the header toggle (never left on <body>).
+     */
+    setCopilotOpen(open, moveFocus = false) {
+        if (moveFocus) {
+            this.pendingFocus = open ? (this.state.copilotWide ? null : "input") : "toggle";
+        }
         this.state.copilotOpen = open;
         if (open) {
             this.measureTop();
@@ -400,7 +423,23 @@ export class FmcgCockpit extends Component {
     }
 
     toggleCopilot() {
-        this.setCopilotOpen(!this.state.copilotOpen);
+        this.setCopilotOpen(!this.state.copilotOpen, true);
+    }
+
+    applyPendingFocus() {
+        const target = this.pendingFocus;
+        this.pendingFocus = null;
+        const root = this.rootRef.el;
+        if (!target || !root) {
+            return;
+        }
+        if (target === "toggle") {
+            this.toggleRef.el?.focus();
+            return;
+        }
+        const input = root.querySelector(".o_fmcg_cp_input");
+        const el = input && !input.disabled ? input : root.querySelector(".o_fmcg_cp_close");
+        el?.focus({ preventScroll: true });
     }
 
     // ---- navigation ------------------------------------------------------------------
