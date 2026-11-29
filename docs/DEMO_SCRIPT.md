@@ -6,17 +6,19 @@ Demo users (local demo only, password `demo`): `sales.demo` (Sari, Sales), `sale
 
 ## Numbers on screen (demo database, generated 2026-11-30)
 
-These come from the Task 6 verification run. If the screen differs, the database was regenerated on another day: re-read the screen and adjust the voice-over, do not read these numbers blindly.
+These come from the final-fix verification run on `fmcg_dev` (2026-11-30, as `salesmgr.demo`). If the screen differs, the database was regenerated on another day: re-read the screen and adjust the voice-over, do not read these numbers blindly.
 
 | Item | Value |
 |---|---|
-| Rupiah protected (this month) | Rp 281.400 |
+| Rupiah protected (this month) | Rp 281.400 (previous period Rp 99.504, shown as +182,8%) |
 | Parts | margin gap Rp 16.400, shelf-life avoided Rp 55.000, credit held Rp 60.000, forecast excess Rp 150.000 |
-| Exceptions blocked / awaiting approval | 4 / 1 |
+| Exceptions blocked / awaiting approval | 4 (previous period 3, +33,3%) / 1 |
 | Working capital at risk | Rp 5.155.000 (overdue receivables plus near-expiry stock at cost) |
-| Safety-stock alerts | 1 (Ice Cream Cup: 113 on hand, reorder point 162,6) |
+| Safety-stock alerts | 1 (Ice Cream Cup: 113 on hand, reorder point 117,7) |
 | Funnel, count | Quotations 7, Margin cleared 5, Credit cleared 5, Delivered 4 |
 | Funnel, value | Quotations Rp 8.599.500, Margin cleared Rp 4.819.500, Credit cleared Rp 4.819.500, Delivered Rp 4.339.500 |
+| Exception trend (Jun to Nov 2026) | 1, 2, 3, 2, 3, 4 rows per month (earlier months: demo attempts blocked by the guards and rejected, back-dated) |
+| Vendor answer | Yogurt 8,2 days (σ 2,6, 5 receipts), UHT 6,5 (σ 1,5, 4), ice cream 4,1 (σ 0,7, 6) |
 | Calendar, December 2026 | Expiry dots 9 Dec (YOG-NEAR) and 18 Dec (YOG-EXP18); receipt dots 3 Dec and 12 Dec |
 
 ## Before recording
@@ -60,6 +62,7 @@ These come from the Task 6 verification run. If the screen differs, the database
 - **Login:** log out, log in as `salesmgr.demo`.
 - **Clicks:** Exception Register, open the Requested margin row, click Approve. The row turns Approved and the order shows approved.
 - **Refusal (optional, check beforehand):** Open a margin or forecast row that this user requested himself (click Request Override on an open row, then Approve). Odoo refuses with the message "Requester cannot approve their own exception". This was not clicked in a browser for this document: rehearse it, and cut it if the demo data has no suitable open row.
+- **Note:** Approving the margin row lowers Rupiah protected by Rp 16.400 (an approved override is a risk the business accepted, so it no longer counts as protected). Say so, or film Shot 8 before Shot 5.
 - **Voice-over:** "Yang menyetujui harus orang lain, bukan yang meminta. Kalau peminta mencoba menyetujui sendiri, sistem menolak. Jejaknya tersimpan di chatter."
 
 ### Shot 6: The Copilot quick asks (1:35 to 2:05)
@@ -68,7 +71,7 @@ These come from the Task 6 verification run. If the screen differs, the database
 - **Clicks:** In the right panel, click the four quick-ask pills in order:
   1. "Berapa margin & piutang yang ditahan bulan ini?" (answer lists the four parts and the total)
   2. "Batch mana yang hampir expired?"
-  3. "Vendor mana paling sering telat?"
+  3. "Vendor mana lead time-nya paling lama?" (answer ranks vendors by measured mean lead time, then by its spread)
   4. "Audit order ..." (the pill uses the newest blocked sales order's name)
   Then type one free-text question: `Berapa modal kerja yang berisiko?` and press Enter. Click one linked record in an answer to show it opens the real record.
 - **Voice-over:** "Copilot ini bukan AI. Ini asisten berbasis aturan yang membaca data Odoo langsung, di server sendiri, tidak ada data yang keluar. Jawabannya selalu bisa ditelusuri ke dokumennya."

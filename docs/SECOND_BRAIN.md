@@ -97,7 +97,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 
 ## Research references
 
-Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT doi:10.55826/jtmit.v4iI.414 (25% distributor / 11% retailer, organic veg case); Al-khazan & Mansur 2026 JTMIT doi:10.55826/jtmit.v5i4.1980 (5.175 cumulative ratio, hypothetical simulation); Ghania et al. 2026 Simetris doi:10.24176/simet.v17i1.16723 (494 of 1,081 articles, 2020-2025, F-AHP); Zahira & Setyawan 2025 JITI Untar doi:10.24912/jitiuntar.v13i3.37281 (total cost -71%, expiration cost -100%, 7 products/12 months). Added 2026-11-30 (publisher pages opened): Eppen & Martin 1988 Management Science doi:10.1287/mnsc.34.11.1380; Chopra, Reinhardt & Dada 2004 Decision Sciences doi:10.1111/j.1540-5414.2004.02332.x; Hansen, Transchel & Friedrich 2023 EJOR doi:10.1016/j.ejor.2022.11.041; Grosse-Ruyken, Wagner & Jönke 2011 IJSOM doi:10.1504/IJSOM.2011.041987. Reddit practitioner claims: not cited. See `docs/RESEARCH_FOUNDATION.md`.
+Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT doi:10.55826/jtmit.v4iI.414 (25% distributor / 11% retailer, organic veg case); Al-khazan & Mansur 2026 JTMIT doi:10.55826/jtmit.v5i4.1980 (5.175 cumulative ratio, hypothetical simulation); Ghania et al. 2026 Simetris doi:10.24176/simet.v17i1.16723 (494 of 1,081 articles, 2020-2025, F-AHP); Zahira & Setyawan 2025 JITI Untar doi:10.24912/jitiuntar.v13i3.37281 (total cost -71%, expiration cost -100%, 7 products/12 months). Added 2026-11-30 (publisher pages opened): Eppen & Martin 1988 Management Science doi:10.1287/mnsc.34.11.1380; Chopra, Reinhardt & Dada 2004 Decision Sciences doi:10.1111/j.1540-5414.2004.02332.x; Hansen, Transchel & Friedrich 2023 EJOR doi:10.1016/j.ejor.2022.11.041; Grosse-Ruyken, Wagner & Jönke 2011 IJSOM doi:10.1504/IJSOM.2011.041987 (page range not verified; Chopra, Hansen and Grosse-Ruyken DOIs also checked on Crossref). Reddit practitioner claims: not cited. See `docs/RESEARCH_FOUNDATION.md`.
 
 ## Next steps
 
@@ -106,5 +106,5 @@ Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT d
 3. Fresh-DB check: install with demo data, and check invoice posting on a fresh DB (chart of accounts load order, untested).
 4. Add `Form()`-based server tests for the partner, SO and picking forms (final review objection 3: `get_views` does not run onchange or compute).
 5. Set the salesperson on demo orders (or in the demo file) so `sales.demo` can request on them.
-6. Capture screenshots for README (`docs/img/cockpit-overview.png`, `cockpit-copilot.png`, `cockpit-bottom.png`), then record the demo from `docs/DEMO_SCRIPT.md`; browser-check the segregation-of-duties refusal and calendar buttons.
+6. Record the demo from `docs/DEMO_SCRIPT.md`; browser-check the segregation-of-duties refusal and calendar buttons.
 7. Optional: final-review minors 10–19 (see README known limitations).
