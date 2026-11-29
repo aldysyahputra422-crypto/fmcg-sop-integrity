@@ -12,7 +12,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 | Views + FMCG S&OP Control menu (Task 6) | Done 2026-11-29 |
 | Demo data (Task 7) | Done 2026-11-29, loaded on `fmcg_dev` with `convert_file` (see verified facts) |
 | QA, final review and fix wave (Task 8) | Done 2026-11-29: final whole-branch review found 9 must-fix items, all fixed in `e830208`; re-review clean |
-| Branch `feat/fmcg-sop-integrity` | Local commits `2c3e875..e830208`; docs commit follows. **Not pushed** |
+| Branch `feat/fmcg-sop-integrity` | Local commits `2c3e875..e830208`; docs committed. **Not pushed** |
 | Test suite | `0 failed, 0 error(s) of 68 tests` (run on `e830208`) |
 | Push to GitHub | Pending: user must confirm repo name and visibility |
 | Browser UAT (UI-01 to UI-06 in `docs/UAT_TEST_CASES.md`) | Not done |

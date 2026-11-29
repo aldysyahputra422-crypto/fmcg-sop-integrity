@@ -88,8 +88,6 @@ Demo users (local demo only, password `demo`):
 | `salesmgr.demo` | Budi (Sales Manager) | Sales Manager |
 | `finance.demo` | Rina (Finance Manager) | Accounting Manager |
 
-**Precondition.** The two demo orders are owned by the system user, so the native salesman rule hides them from `sales.demo`. As admin, open S00790 and S00791 and set the Salesperson to Sari (Sales) first, or run the sales steps as admin.
-
 **Try it:**
 1. Log in as `sales.demo`. Open S00790 and confirm. The block message appears, and a register row is created.
 2. Open **FMCG S&OP Control > Exception Register** (the Open filter is on). Open the row and click **Request Override**.
@@ -150,7 +148,6 @@ PY
 - **Multi-company and multi-currency are not tuned.** The register has no multi-company record rule. Credit reads use the current company. Overdue totals sum `amount_residual` without currency conversion.
 - **Overdue list performance.** The overdue amount is computed per row, and the overdue search loads all matching invoices. This is fine at demo scale only.
 - **Fresh-install paths are untested.** A fresh install with demo data, and posting the demo invoice on a fresh database (which depends on the chart of accounts loading first), have not been run.
-- **Demo orders have no salesperson.** They are owned by the system user, so `sales.demo` cannot see or request them until a salesperson is set (see the precondition above). This is not fixed in the demo file.
 - **Demo load is one-time.** The demo load is not idempotent, and its dates are relative to the load day.
 - **UI not yet checked in a browser.** Menus, the pivot and graph views, and the form buttons have not been clicked through in a browser. Tests only check that the views load and their domains evaluate. A form onchange that fails would not be caught.
 - **Dropship and internal transfers to customers are held by design.** This is intentional, but it can surprise operations teams.

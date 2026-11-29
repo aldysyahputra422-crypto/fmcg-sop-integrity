@@ -5,9 +5,8 @@ Manual acceptance cases for the demo database (`fmcg_dev`, demo loaded once). Ex
 ## Preconditions
 
 1. The demo data is loaded once (see the README, "Loading the demo data").
-2. The demo orders S00790 and S00791 are owned by the system user, so `sales.demo` cannot see them. As admin, open each order and set **Salesperson** to Sari (Sales). Otherwise UAT-01, UAT-02, UAT-06 and UAT-07 fail for the sales user for a reason unrelated to the controls.
-3. Demo logins: `sales.demo`, `salesmgr.demo`, `finance.demo` (password `demo`, local demo only).
-4. Menu: **FMCG S&OP Control > Exception Register**. Its default filter is **Open**.
+2. Demo logins: `sales.demo`, `salesmgr.demo`, `finance.demo` (password `demo`, local demo only).
+3. Menu: **FMCG S&OP Control > Exception Register**. Its default filter is **Open**.
 5. Order names (S00790, S00791) and picking names (WH/OUT/00546, WH/OUT/00547) are from the verified database. Use the names shown on your own database if they differ.
 6. Dates are relative to the load day. The "days" numbers in the expected results below are the values on the load day (10 and 30) and grow or shrink with the calendar.
 

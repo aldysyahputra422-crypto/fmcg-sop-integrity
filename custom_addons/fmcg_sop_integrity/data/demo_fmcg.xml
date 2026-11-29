@@ -140,6 +140,7 @@
     </record>
 
     <record id="demo_customer_minimarket" model="res.partner">
+        <field name="user_id" ref="demo_user_sales"/>
         <field name="name">PT Minimarket Nusantara Surabaya</field>
         <field name="is_company" eval="True"/>
         <field name="city">Surabaya</field>
@@ -152,6 +153,7 @@
         <field name="credit_limit">50000000</field>
     </record>
     <record id="demo_customer_grosir" model="res.partner">
+        <field name="user_id" ref="demo_user_sales"/>
         <field name="name">UD Grosir Arjuna Malang</field>
         <field name="is_company" eval="True"/>
         <field name="city">Malang</field>
@@ -230,6 +232,7 @@
 
     <!-- ============ Scenarios 2-3: draft sales orders ============ -->
     <record id="demo_so_low_margin" model="sale.order">
+        <field name="user_id" ref="demo_user_sales"/>
         <field name="partner_id" ref="demo_customer_minimarket"/>
         <field name="order_line" eval="[Command.create({
             'product_id': ref('demo_product_yogurt'),
@@ -238,6 +241,7 @@
         })]"/>
     </record>
     <record id="demo_so_over_forecast" model="sale.order">
+        <field name="user_id" ref="demo_user_sales"/>
         <field name="partner_id" ref="demo_customer_minimarket"/>
         <field name="order_line" eval="[Command.create({
             'product_id': ref('demo_product_uht'),
