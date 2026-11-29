@@ -48,6 +48,16 @@ class SaleOrder(models.Model):
             vals = dict(vals, is_sop_manager_approved=vals.get('is_sop_manager_approved', False))
         return super().write(vals)
 
+    def _fmcg_reset_approval(self):
+        open_orders = self.filtered(lambda o: o.state in ('draft', 'sent'))
+        # a request made before the edit must not be approvable afterwards
+        self.env['fmcg.sop.exception'].sudo().search([
+            ('res_model', '=', 'sale.order'), ('res_id', 'in', open_orders.ids),
+            ('state', '=', 'requested')]).write({'state': 'blocked', 'requested_by': False})
+        orders = open_orders.filtered('is_sop_manager_approved')
+        if orders:
+            orders.sudo().write({'is_sop_manager_approved': False})
+
     def _fmcg_sop_failures(self):
         """Return the list of S&OP rule failures (register row dicts) for this order."""
         self.ensure_one()
@@ -126,10 +136,7 @@ class SaleOrderLine(models.Model):
     _SOP_WATCHED = ('product_id', 'product_uom_qty', 'product_uom', 'price_unit', 'discount')
 
     def _fmcg_reset_approval(self):
-        orders = self.order_id.filtered(
-            lambda o: o.is_sop_manager_approved and o.state in ('draft', 'sent'))
-        if orders:
-            orders.sudo().write({'is_sop_manager_approved': False})
+        self.order_id._fmcg_reset_approval()
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -146,6 +153,5 @@ class SaleOrderLine(models.Model):
     def unlink(self):
         orders = self.order_id
         res = super().unlink()
-        orders.filtered(lambda o: o.is_sop_manager_approved and o.state in ('draft', 'sent')) \
-            .sudo().write({'is_sop_manager_approved': False})
+        orders._fmcg_reset_approval()
         return res

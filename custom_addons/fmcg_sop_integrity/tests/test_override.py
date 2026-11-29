@@ -123,3 +123,48 @@ class TestOverride(FmcgCommon):
         row.with_user(self.salesman).action_request_override()
         with self.assertRaises(UserError):
             row.with_user(self.salesman).action_request_override()
+
+    def test_approve_closed_document_refused(self):
+        so = self._blocked_so()
+        row = self._blocked_row(so)
+        row.with_user(self.salesman).action_request_override()
+        so.sudo().action_cancel()
+        with self.assertRaises(UserError):
+            row.with_user(self.sale_manager).action_approve()
+        self.assertEqual(row.state, 'requested')
+
+    def test_line_edit_after_request_reblocks_row(self):
+        so = self._blocked_so()
+        row = self._blocked_row(so)
+        row.with_user(self.salesman).action_request_override()
+        so.order_line.price_unit = 3100
+        self.assertEqual(row.state, 'blocked')
+        self.assertFalse(row.requested_by)
+        with self.assertRaises(UserError):
+            row.with_user(self.sale_manager).action_approve()
+        self.assertFalse(so.is_sop_manager_approved)
+
+    def test_rule_model_mismatch_refused(self):
+        so = self._blocked_so()
+        row = self.env['fmcg.sop.exception'].sudo().create({
+            'rule': 'credit', 'res_model': 'sale.order', 'res_id': so.id,
+            'state': 'requested', 'requested_by': self.salesman.id})
+        with self.assertRaises(UserError):
+            row.with_user(self.accountant).action_approve()
+        self.assertFalse(so.is_sop_manager_approved)
+        row.state = 'blocked'
+        with self.assertRaises(UserError):
+            row.with_user(self.salesman).action_request_override()
+
+    def test_missing_document_refused(self):
+        so = self._blocked_so()
+        row = self._blocked_row(so)
+        row.with_user(self.salesman).action_request_override()
+        so_id = so.id
+        so.sudo().unlink()
+        self.assertEqual(row.res_id, so_id)
+        with self.assertRaises(UserError):
+            row.with_user(self.sale_manager).action_approve()
+        row.sudo().state = 'blocked'
+        with self.assertRaises(UserError):
+            row.with_user(self.salesman).action_request_override()

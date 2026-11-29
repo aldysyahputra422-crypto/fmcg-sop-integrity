@@ -1,6 +1,12 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
+# Document model each approvable rule belongs to.
+RULE_MODELS = {
+    'margin': 'sale.order', 'zero_cost': 'sale.order', 'forecast': 'sale.order',
+    'overdue': 'stock.picking', 'credit': 'stock.picking',
+}
+
 OPEN_STATES = ('blocked', 'requested')
 
 # Group allowed to approve each rule; False means the rule can never be overridden.
@@ -108,10 +114,25 @@ class FmcgSopException(models.Model):
                 raise UserError(_("Only a blocked exception can be sent for approval."))
             if not RULE_GROUPS[rec.rule]:
                 raise UserError(_("The %s rule cannot be overridden.", rec.rule))
+            rec._check_document()
             rec.env[rec.res_model].browse(rec.res_id).check_access('write')
             rec.sudo().write({'state': 'requested', 'requested_by': rec.env.uid})
             rec.sudo().message_post(body=_("Override requested by %s.", rec.env.user.name))
         return True
+
+    def _check_document(self, open_only=False):
+        """The row must point to the right, existing (and for approval, still open) document."""
+        self.ensure_one()
+        if self.res_model != RULE_MODELS.get(self.rule):
+            raise UserError(_("This exception does not belong to a document of the expected type."))
+        doc = self.env[self.res_model].sudo().browse(self.res_id)
+        if not doc.exists():
+            raise UserError(_("The document of this exception no longer exists."))
+        if open_only:
+            closed = doc.state not in ('draft', 'sent') if doc._name == 'sale.order' \
+                else doc.state in ('done', 'cancel')
+            if closed:
+                raise UserError(_("The document is no longer open; the override cannot be applied."))
 
     def _check_decider(self):
         """Group per rule, state `requested`, and decider != requester."""
@@ -125,6 +146,7 @@ class FmcgSopException(models.Model):
             raise UserError(_("Only an exception with a requested override can be decided."))
         if self.env.user == self.requested_by:
             raise UserError(_("Requester cannot approve their own exception"))
+        self._check_document()
 
     def _decide(self, state):
         for rec in self:
@@ -138,6 +160,9 @@ class FmcgSopException(models.Model):
                                            state=state, user=rec.env.user.name))
 
     def action_approve(self):
+        """Approve; the flag set on the document releases every rule of this approver's group on it."""
+        for rec in self:
+            rec._check_document(open_only=True)
         self._decide('approved')
         for rec in self:
             doc = rec.env[rec.res_model].sudo().browse(rec.res_id)
