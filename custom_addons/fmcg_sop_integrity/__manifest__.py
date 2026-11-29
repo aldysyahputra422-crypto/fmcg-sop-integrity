@@ -15,6 +15,9 @@
         'views/native_views.xml',
         'views/menu.xml',
     ],
+    'demo': [
+        'data/demo_fmcg.xml',
+    ],
     'installable': True,
     'application': False,
 }
