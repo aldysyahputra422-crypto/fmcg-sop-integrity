@@ -38,6 +38,9 @@
             <t t-elif="icon === 'arrow'">
                 <path d="M7 17L17 7"/><path d="M9 7h8v8"/>
             </t>
+            <t t-elif="icon === 'chat'">
+                <path d="M20.5 11.5c0 4.1-3.8 7.5-8.5 7.5-1.1 0-2.2-.2-3.2-.5L4 20l1.3-3.6C4.1 15 3.5 13.3 3.5 11.5 3.5 7.4 7.3 4 12 4s8.5 3.4 8.5 7.5z"/>
+            </t>
             <t t-elif="icon === 'chev-l'">
                 <path d="M14.5 6l-6 6 6 6"/>
             </t>
@@ -63,7 +66,12 @@
     </t>
 
     <t t-name="fmcg_sop_integrity.Cockpit">
-        <div class="o_action o_fmcg_cockpit" t-att-class="{ 'is-loading': state.loading and state.data }">
+        <div class="o_action o_fmcg_cockpit" t-ref="root"
+             t-att-class="{
+                'is-loading': state.loading and state.data,
+                'is-copilot-open': state.copilotOpen,
+                'is-copilot-docked': state.copilotWide,
+             }">
             <div class="o_fmcg_shell">
 
                 <!-- Floating pill rail -->
@@ -124,6 +132,15 @@
                             </t>
                         </div>
 
+                        <button type="button" class="o_fmcg_chat_toggle"
+                                t-att-class="{ 'is-active': state.copilotOpen }"
+                                t-att-aria-label="state.copilotOpen ? 'Hide S&amp;OP Copilot' : 'Open S&amp;OP Copilot'"
+                                t-att-title="state.copilotOpen ? 'Hide S&amp;OP Copilot' : 'Open S&amp;OP Copilot'"
+                                t-att-aria-expanded="state.copilotOpen ? 'true' : 'false'"
+                                aria-controls="o_fmcg_copilot_panel"
+                                t-on-click="toggleCopilot">
+                            <t t-call="fmcg_sop_integrity.CockpitIcon"><t t-set="icon" t-value="'chat'"/></t>
+                        </button>
                     </header>
 
                     <div class="o_fmcg_body">
@@ -281,8 +298,14 @@
                             </t>
                         </div>
 
-                        <!-- Copilot mount point (filled by the Copilot panel); hidden while empty. -->
-                        <aside class="o_fmcg_copilot_slot"/>
+                        <!-- Copilot: docked column when wide, slide-over drawer otherwise. Kept mounted
+                             while hidden so the conversation survives a collapse. -->
+                        <div t-if="!state.copilotWide and state.copilotOpen" class="o_fmcg_copilot_scrim"
+                             aria-hidden="true" t-on-click="closeCopilot"/>
+                        <aside class="o_fmcg_copilot_slot" t-att-aria-hidden="state.copilotOpen ? 'false' : 'true'"
+                               t-att-inert="!state.copilotOpen">
+                            <FmcgCopilot openRecords="openForCopilot" onClose="closeCopilot"/>
+                        </aside>
                     </div>
                 </main>
             </div>

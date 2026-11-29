@@ -1,10 +1,19 @@
 /** @odoo-module **/
 
-import { Component, onWillStart, onMounted, useEffect, useRef, useState } from "@odoo/owl";
+import {
+    Component,
+    onWillStart,
+    onMounted,
+    onWillUnmount,
+    useEffect,
+    useRef,
+    useState,
+} from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { loadBundle } from "@web/core/assets";
 import { _t } from "@web/core/l10n/translation";
+import { FmcgCopilot } from "./copilot";
 
 // Chart colours per rule, matching the card each rule feeds (margin/zero-cost -> Royal card,
 // forecast -> Canary, overdue/credit -> Obsidian card, shelf life -> Teal).
@@ -66,6 +75,9 @@ const FUNNEL_LABELS = {
     delivered: _t("Delivered"),
 };
 
+// At this viewport width the Copilot is a docked column (open by default); below it, a drawer.
+const COPILOT_WIDE_QUERY = "(min-width: 1440px)";
+
 const WEEKDAYS = [_t("Mon"), _t("Tue"), _t("Wed"), _t("Thu"), _t("Fri"), _t("Sat"), _t("Sun")];
 
 const fullNumber = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
@@ -81,10 +93,12 @@ function pad(n) {
 export class FmcgCockpit extends Component {
     static template = "fmcg_sop_integrity.Cockpit";
     static props = ["*"];
+    static components = { FmcgCopilot };
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
+        this.rootRef = useRef("root");
         this.chartRef = useRef("trendChart");
         this.chart = null;
         this.loadSeq = 0; // guards against out-of-order responses on fast period toggles
@@ -97,10 +111,33 @@ export class FmcgCockpit extends Component {
             period: "month",
             view: "overview",
             funnelMode: "value",
+            copilotWide: false,
+            copilotOpen: false,
         });
 
+        // Copilot layout follows the viewport: docked + open when wide, closed drawer otherwise.
+        this.wideQuery = window.matchMedia(COPILOT_WIDE_QUERY);
+        this.state.copilotWide = this.wideQuery.matches;
+        this.state.copilotOpen = this.wideQuery.matches;
+        this.onWideChange = (ev) => {
+            this.state.copilotWide = ev.matches;
+            this.state.copilotOpen = ev.matches;
+        };
+        this.onResize = () => this.measureTop();
+        this.openForCopilot = (model, ids, label) => this.openRecords(label, model, ids);
+        this.closeCopilot = () => this.setCopilotOpen(false);
+
         onWillStart(() => loadBundle("web.chartjs_lib"));
-        onMounted(() => this.load());
+        onMounted(() => {
+            this.wideQuery.addEventListener("change", this.onWideChange);
+            window.addEventListener("resize", this.onResize);
+            this.measureTop();
+            this.load();
+        });
+        onWillUnmount(() => {
+            this.wideQuery.removeEventListener("change", this.onWideChange);
+            window.removeEventListener("resize", this.onResize);
+        });
 
         // (Re)draw the chart whenever data or the visible view changes; destroy on change/unmount.
         useEffect(
@@ -109,6 +146,11 @@ export class FmcgCockpit extends Component {
                 return () => this.destroyChart();
             },
             () => [this.state.data, this.state.view]
+        );
+        // The header height can change once data arrives; keep the docked Copilot sized.
+        useEffect(
+            () => this.measureTop(),
+            () => [this.state.data, this.state.copilotWide]
         );
     }
 
@@ -327,6 +369,38 @@ export class FmcgCockpit extends Component {
             { key: "overdue", label: _t("Overdue receivables"), part: wc.overdue },
             { key: "near_expiry", label: _t("Near-expiry stock (30 days)"), part: wc.near_expiry },
         ];
+    }
+
+    // ---- copilot panel ----------------------------------------------------------------
+
+    /**
+     * Drawer: fixed-positioned, starting where the cockpit starts (below the navbar).
+     * Docked column: as tall as the viewport left below the header, so the composer is
+     * on screen without scrolling.
+     */
+    measureTop() {
+        const el = this.rootRef.el;
+        if (!el) {
+            return;
+        }
+        const rootTop = el.getBoundingClientRect().top;
+        el.style.setProperty("--fmcg-top", `${Math.max(0, rootTop)}px`);
+        const body = el.querySelector(".o_fmcg_body");
+        if (body) {
+            const bodyTop = body.getBoundingClientRect().top - rootTop + el.scrollTop;
+            el.style.setProperty("--fmcg-cp-h", `${Math.max(480, el.clientHeight - bodyTop - 24)}px`);
+        }
+    }
+
+    setCopilotOpen(open) {
+        this.state.copilotOpen = open;
+        if (open) {
+            this.measureTop();
+        }
+    }
+
+    toggleCopilot() {
+        this.setCopilotOpen(!this.state.copilotOpen);
     }
 
     // ---- navigation ------------------------------------------------------------------

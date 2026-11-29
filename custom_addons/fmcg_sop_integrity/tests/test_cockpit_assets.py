@@ -26,3 +26,20 @@ class TestCockpitAssets(TransactionCase):
         css = bundle.preprocess_css()
         self.assertFalse(bundle.css_errors, "SCSS errors: %s" % bundle.css_errors)
         self.assertIn('o_fmcg_cockpit', css)
+
+    def test_copilot_in_bundle(self):
+        bundle = self.env['ir.qweb']._get_asset_bundle('web.assets_backend', css=True, js=True)
+        js = ''.join(a.content for a in bundle.javascripts
+                     if 'fmcg_sop_integrity/static/src/cockpit' in a.url)
+        self.assertTrue('fmcg_sop_integrity.Copilot' in js, "Copilot component missing from the bundle")
+        xml = ''.join(t.content for t in bundle.templates
+                      if 'fmcg_sop_integrity/static/src/cockpit/copilot' in t.url)
+        self.assertTrue('t-name="fmcg_sop_integrity.Copilot"' in xml, "Copilot template missing")
+        # Plain-text answers only: no t-out/t-raw in the Copilot template.
+        self.assertNotIn('t-out', xml)
+        self.assertNotIn('t-raw', xml)
+        css = bundle.preprocess_css()
+        self.assertFalse(bundle.css_errors, "SCSS errors: %s" % bundle.css_errors)
+        self.assertIn('o_fmcg_copilot', css)
+        self.assertIn('#007AFF', css.upper())
+        self.assertIn('#E9E9EB', css.upper())
