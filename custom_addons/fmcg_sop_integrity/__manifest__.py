@@ -13,8 +13,14 @@
         'data/ir_sequence.xml',
         'views/sop_exception_views.xml',
         'views/native_views.xml',
+        'views/cockpit_action.xml',
         'views/menu.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'fmcg_sop_integrity/static/src/cockpit/**/*',
+        ],
+    },
     'demo': [
         'data/demo_fmcg.xml',
     ],

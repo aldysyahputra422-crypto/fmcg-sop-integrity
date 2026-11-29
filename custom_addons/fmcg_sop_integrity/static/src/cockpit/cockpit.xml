@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Inline stroke icons (24x24). `icon` selects the drawing. -->
+    <t t-name="fmcg_sop_integrity.CockpitIcon">
+        <svg class="o_fmcg_icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <t t-if="icon === 'overview'">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/>
+                <rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>
+            </t>
+            <t t-elif="icon === 'margin'">
+                <path d="M3 17l5.5-5.5 4 4L21 7"/><path d="M15 7h6v6"/>
+            </t>
+            <t t-elif="icon === 'shelf'">
+                <path d="M7 3h10M7 21h10"/><path d="M8 3c0 4.5 8 4.5 8 9s-8 4.5-8 9"/><path d="M16 3c0 4.5-8 4.5-8 9s8 4.5 8 9"/>
+            </t>
+            <t t-elif="icon === 'credit'">
+                <rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M3 10h18"/><path d="M7 15h4"/>
+            </t>
+            <t t-elif="icon === 'vendors'">
+                <path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/>
+                <circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>
+            </t>
+            <t t-elif="icon === 'shield'">
+                <path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/>
+            </t>
+            <t t-elif="icon === 'block'">
+                <circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>
+            </t>
+            <t t-elif="icon === 'clock'">
+                <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
+            </t>
+            <t t-elif="icon === 'wallet'">
+                <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16.5" height="11" rx="2.5"/>
+                <circle cx="16" cy="13.5" r="1.2"/>
+            </t>
+            <t t-elif="icon === 'arrow'">
+                <path d="M7 17L17 7"/><path d="M9 7h8v8"/>
+            </t>
+            <t t-elif="icon === 'chev-l'">
+                <path d="M14.5 6l-6 6 6 6"/>
+            </t>
+        </svg>
+    </t>
+
+    <!-- Circular ↗ button. `spec` = {name, model, ids} or {xmlid}; `label` for a11y. -->
+    <t t-name="fmcg_sop_integrity.CockpitOpenButton">
+        <t t-set="openable" t-value="spec.xmlid or spec.ids.length"/>
+        <button type="button" class="o_fmcg_open" t-att-disabled="!openable"
+                t-att-title="openable ? label : 'Nothing to open'" t-att-aria-label="label"
+                t-on-click.stop="() => this.open(spec)">
+            <t t-call="fmcg_sop_integrity.CockpitIcon"><t t-set="icon" t-value="'arrow'"/></t>
+        </button>
+    </t>
+
+    <t t-name="fmcg_sop_integrity.Avatars">
+        <div class="o_fmcg_avatars" t-if="initials and initials.length">
+            <t t-foreach="initials" t-as="ini" t-key="ini">
+                <span class="o_fmcg_avatar" t-attf-class="o_fmcg_avatar_{{ ini_index % 4 }}" t-esc="ini"/>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="fmcg_sop_integrity.Cockpit">
+        <div class="o_action o_fmcg_cockpit" t-att-class="{ 'is-loading': state.loading and state.data }">
+            <div class="o_fmcg_shell">
+
+                <!-- Floating pill rail -->
+                <nav class="o_fmcg_rail" aria-label="Cockpit views">
+                    <t t-foreach="views" t-as="v" t-key="v.key">
+                        <button type="button" class="o_fmcg_rail_btn"
+                                t-att-class="{ 'is-active': state.view === v.key }"
+                                t-att-title="state.view === v.key ? v.label + ' — click again to open the list' : v.label"
+                                t-att-aria-label="v.label" t-att-aria-pressed="state.view === v.key ? 'true' : 'false'"
+                                t-on-click="() => this.onRailClick(v)">
+                            <t t-call="fmcg_sop_integrity.CockpitIcon"><t t-set="icon" t-value="v.key"/></t>
+                        </button>
+                    </t>
+                </nav>
+
+                <main class="o_fmcg_main">
+                    <!-- Header: title, KPI strip, period toggle -->
+                    <header class="o_fmcg_header">
+                        <div class="o_fmcg_title_block">
+                            <h1 class="o_fmcg_title">S&amp;OP Control<br/>Cockpit</h1>
+                            <div class="o_fmcg_subtitle">
+                                <span class="o_fmcg_live_dot"/>
+                                <t t-if="state.data" t-esc="state.data.period.label"/>
+                                <t t-else="">Loading…</t>
+                                <t t-if="!isOverview"> · <t t-esc="currentView.label"/></t>
+                            </div>
+                        </div>
+
+                        <div class="o_fmcg_kpis">
+                            <t t-if="state.data">
+                                <t t-foreach="kpis" t-as="kpi" t-key="kpi.key">
+                                    <div class="o_fmcg_kpi" t-att-class="'o_fmcg_kpi_' + kpi.key">
+                                        <span class="o_fmcg_kpi_icon">
+                                            <t t-call="fmcg_sop_integrity.CockpitIcon"><t t-set="icon" t-value="kpi.icon"/></t>
+                                        </span>
+                                        <div class="o_fmcg_kpi_body">
+                                            <div class="o_fmcg_kpi_value_row">
+                                                <span class="o_fmcg_kpi_value" t-att-title="kpi.title or null" t-esc="kpi.value"/>
+                                                <span t-if="kpi.pill" class="o_fmcg_pill" t-att-class="kpi.pill.cls" t-esc="kpi.pill.text"/>
+                                            </div>
+                                            <div class="o_fmcg_kpi_label" t-esc="kpi.label"/>
+                                        </div>
+                                    </div>
+                                </t>
+                            </t>
+                            <t t-else="">
+                                <t t-foreach="[1, 2, 3, 4]" t-as="i" t-key="i">
+                                    <div class="o_fmcg_kpi"><span class="o_fmcg_skel o_fmcg_skel_kpi"/></div>
+                                </t>
+                            </t>
+                        </div>
+
+                        <div class="o_fmcg_segment o_fmcg_segment_dark" role="group" aria-label="Period">
+                            <button type="button" t-att-class="{ 'is-active': state.period === 'month' }"
+                                    t-on-click="() => this.setPeriod('month')">This month</button>
+                            <button type="button" t-att-class="{ 'is-active': state.period === '30d' }"
+                                    t-on-click="() => this.setPeriod('30d')">Last 30 days</button>
+                        </div>
+                    </header>
+
+                    <div class="o_fmcg_body">
+                        <div class="o_fmcg_content">
+
+                            <!-- Loading skeleton -->
+                            <t t-if="!state.data">
+                                <section class="o_fmcg_panel">
+                                    <div class="o_fmcg_cards">
+                                        <t t-foreach="[1, 2, 3, 4, 5, 6]" t-as="i" t-key="i">
+                                            <div class="o_fmcg_skel o_fmcg_skel_card"/>
+                                        </t>
+                                    </div>
+                                </section>
+                                <div class="o_fmcg_bottom">
+                                    <div class="o_fmcg_skel o_fmcg_skel_block"/>
+                                    <div class="o_fmcg_skel o_fmcg_skel_block"/>
+                                    <div class="o_fmcg_skel o_fmcg_skel_block"/>
+                                </div>
+                                <p t-if="state.error" class="o_fmcg_error">The cockpit data could not be loaded. Please reload the page.</p>
+                            </t>
+
+                            <t t-else="">
+                                <!-- Exception cards (bento) -->
+                                <section class="o_fmcg_panel">
+                                    <div class="o_fmcg_panel_head">
+                                        <h2>Exception radar</h2>
+                                        <span class="o_fmcg_panel_hint">Blocked before they cost money</span>
+                                        <t t-call="fmcg_sop_integrity.CockpitOpenButton">
+                                            <t t-set="spec" t-value="{ xmlid: 'fmcg_sop_integrity.action_fmcg_sop_exception' }"/>
+                                            <t t-set="label" t-value="'Open the exception register'"/>
+                                        </t>
+                                    </div>
+                                    <div class="o_fmcg_cards" t-att-class="'o_fmcg_cards_n' + gridItems">
+                                        <t t-foreach="visibleCards" t-as="card" t-key="card.key">
+                                            <article class="o_fmcg_card" t-att-class="'o_fmcg_card_' + card.key">
+                                                <div class="o_fmcg_card_top">
+                                                    <div>
+                                                        <div class="o_fmcg_card_eyebrow" t-esc="state.data.period.label"/>
+                                                        <h3 class="o_fmcg_card_title" t-esc="card.title"/>
+                                                    </div>
+                                                    <t t-call="fmcg_sop_integrity.CockpitOpenButton">
+                                                        <t t-set="spec" t-value="{ name: card.title, model: card.model, ids: card.ids }"/>
+                                                        <t t-set="label" t-value="'Open ' + card.title"/>
+                                                    </t>
+                                                </div>
+
+                                                <t t-if="card.key === 'approvals' and state.data.approvals.length">
+                                                    <ul class="o_fmcg_queue">
+                                                        <t t-foreach="state.data.approvals.slice(0, 3)" t-as="row" t-key="row.id">
+                                                            <li t-on-click="() => this.openApproval(row)" t-att-title="'Open ' + row.name">
+                                                                <span class="o_fmcg_queue_name" t-esc="row.name"/>
+                                                                <span class="o_fmcg_queue_partner" t-esc="row.partner"/>
+                                                                <span class="o_fmcg_queue_age"><t t-esc="row.age_days"/>d</span>
+                                                            </li>
+                                                        </t>
+                                                    </ul>
+                                                </t>
+
+                                                <div class="o_fmcg_card_bottom">
+                                                    <div class="o_fmcg_card_figure">
+                                                        <div class="o_fmcg_card_value" t-esc="card.display"/>
+                                                        <div class="o_fmcg_card_caption" t-esc="cardEmpty(card) or card.caption"/>
+                                                    </div>
+                                                    <t t-call="fmcg_sop_integrity.Avatars">
+                                                        <t t-set="initials" t-value="card.avatars"/>
+                                                    </t>
+                                                </div>
+                                            </article>
+                                        </t>
+
+                                        <!-- Credit view: working capital at risk panel -->
+                                        <article t-if="state.view === 'credit'" class="o_fmcg_card o_fmcg_wc">
+                                            <div class="o_fmcg_card_top">
+                                                <div>
+                                                    <div class="o_fmcg_card_eyebrow">Right now</div>
+                                                    <h3 class="o_fmcg_card_title">Working capital at risk</h3>
+                                                </div>
+                                            </div>
+                                            <div class="o_fmcg_card_value" t-att-title="rp(state.data.kpis.wc_at_risk.value)"
+                                                 t-esc="rpCompact(state.data.kpis.wc_at_risk.value)"/>
+                                            <ul class="o_fmcg_wc_parts">
+                                                <t t-foreach="wcParts" t-as="p" t-key="p.key">
+                                                    <li>
+                                                        <div>
+                                                            <div class="o_fmcg_wc_label" t-esc="p.label"/>
+                                                            <div class="o_fmcg_wc_value" t-esc="rp(p.part.value)"/>
+                                                        </div>
+                                                        <t t-call="fmcg_sop_integrity.CockpitOpenButton">
+                                                            <t t-set="spec" t-value="{ name: p.label, model: p.part.model, ids: p.part.ids }"/>
+                                                            <t t-set="label" t-value="'Open ' + p.label"/>
+                                                        </t>
+                                                    </li>
+                                                </t>
+                                            </ul>
+                                        </article>
+
+                                        <!-- Shelf view: calendar next to the card -->
+                                        <t t-if="state.view === 'shelf'">
+                                            <t t-call="fmcg_sop_integrity.CockpitCalendar"/>
+                                        </t>
+                                    </div>
+                                </section>
+
+                                <!-- Bottom grid -->
+                                <div t-if="isOverview" class="o_fmcg_bottom">
+                                    <t t-call="fmcg_sop_integrity.CockpitCalendar"/>
+
+                                    <section class="o_fmcg_block o_fmcg_funnel">
+                                        <div class="o_fmcg_block_head">
+                                            <h2>S&amp;OP protection funnel</h2>
+                                            <div class="o_fmcg_segment" role="group" aria-label="Funnel measure">
+                                                <button type="button" t-att-class="{ 'is-active': state.funnelMode === 'value' }"
+                                                        t-on-click="() => this.setFunnelMode('value')">Value</button>
+                                                <button type="button" t-att-class="{ 'is-active': state.funnelMode === 'count' }"
+                                                        t-on-click="() => this.setFunnelMode('count')">Count</button>
+                                            </div>
+                                        </div>
+                                        <div class="o_fmcg_funnel_total">
+                                            <span class="o_fmcg_funnel_headline" t-esc="funnelHeadline"/>
+                                            <span class="o_fmcg_funnel_sub">orders created <t t-esc="periodPhrase"/></span>
+                                        </div>
+                                        <p t-if="!state.data.funnel[0].count" class="o_fmcg_empty">No sales orders <t t-esc="periodPhrase"/></p>
+                                        <ol t-else="" class="o_fmcg_funnel_steps">
+                                            <t t-foreach="funnel" t-as="step" t-key="step.stage">
+                                                <li class="o_fmcg_funnel_step" t-att-class="'o_fmcg_funnel_step_' + step_index"
+                                                    t-attf-style="width: {{ step.width }}%; margin-left: {{ step.offset }}%;">
+                                                    <div class="o_fmcg_funnel_text">
+                                                        <span class="o_fmcg_funnel_label" t-esc="step.label"/>
+                                                        <span class="o_fmcg_funnel_value" t-esc="step.display"/>
+                                                    </div>
+                                                    <t t-call="fmcg_sop_integrity.CockpitOpenButton">
+                                                        <t t-set="spec" t-value="{ name: step.label, model: 'sale.order', ids: step.ids }"/>
+                                                        <t t-set="label" t-value="'Open ' + step.label"/>
+                                                    </t>
+                                                </li>
+                                            </t>
+                                        </ol>
+                                    </section>
+
+                                    <section class="o_fmcg_block o_fmcg_trend">
+                                        <div class="o_fmcg_block_head">
+                                            <h2>Exceptions by rule</h2>
+                                            <span class="o_fmcg_panel_hint">Last 6 months</span>
+                                        </div>
+                                        <p t-if="trendEmpty" class="o_fmcg_empty">No exceptions in the last 6 months</p>
+                                        <div class="o_fmcg_chart" t-att-class="{ 'd-none': trendEmpty }">
+                                            <canvas t-ref="trendChart"/>
+                                        </div>
+                                    </section>
+                                </div>
+                            </t>
+                        </div>
+
+                        <!-- Copilot mount point (filled by the Copilot panel); hidden while empty. -->
+                        <aside class="o_fmcg_copilot_slot"/>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="fmcg_sop_integrity.CockpitCalendar">
+        <section class="o_fmcg_block o_fmcg_calendar">
+            <t t-set="cal" t-value="calendar"/>
+            <div class="o_fmcg_block_head">
+                <h2>Expiry &amp; replenishment</h2>
+                <span class="o_fmcg_cal_month" t-esc="cal.title"/>
+            </div>
+            <div class="o_fmcg_cal_legend">
+                <span><i class="o_fmcg_dot o_fmcg_dot_exp"/>Lot expiries</span>
+                <span><i class="o_fmcg_dot o_fmcg_dot_rcv"/>Incoming receipts</span>
+            </div>
+            <div class="o_fmcg_cal_grid">
+                <t t-foreach="weekdays" t-as="wd" t-key="wd">
+                    <div class="o_fmcg_cal_wd" t-esc="wd"/>
+                </t>
+                <t t-foreach="cal.cells" t-as="cell" t-key="cell.key">
+                    <div t-if="cell.blank" class="o_fmcg_cal_cell is-blank"/>
+                    <button t-else="" type="button" class="o_fmcg_cal_cell"
+                            t-att-class="{ 'is-today': cell.today, 'has-events': cell.active }"
+                            t-att-disabled="!cell.active" t-att-title="cell.active ? dayTitle(cell) : null"
+                            t-on-click="() => this.openDay(cell, 'expiries')">
+                        <span class="o_fmcg_cal_num" t-esc="cell.day"/>
+                        <span class="o_fmcg_cal_dots" t-if="cell.active">
+                            <i t-if="cell.expiries.length" class="o_fmcg_dot o_fmcg_dot_exp"/>
+                            <i t-if="cell.receipts.length" class="o_fmcg_dot o_fmcg_dot_rcv"
+                               t-on-click.stop="() => this.openDay(cell, 'receipts')"/>
+                        </span>
+                    </button>
+                </t>
+            </div>
+            <p t-if="cal.empty" class="o_fmcg_empty">No expiries or receipts scheduled this month</p>
+        </section>
+    </t>
+</templates>

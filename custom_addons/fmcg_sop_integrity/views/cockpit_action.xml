@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_fmcg_cockpit" model="ir.actions.client">
+        <field name="name">S&amp;OP Control Cockpit</field>
+        <field name="tag">fmcg_sop_integrity.cockpit</field>
+    </record>
+</odoo>

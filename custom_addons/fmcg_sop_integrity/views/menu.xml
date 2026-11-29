@@ -2,6 +2,9 @@
 <odoo>
     <menuitem id="menu_fmcg_sop_root" name="FMCG S&amp;OP Control" sequence="45"
               groups="sales_team.group_sale_salesman,stock.group_stock_user,account.group_account_invoice"/>
+    <menuitem id="menu_fmcg_cockpit" name="Cockpit" parent="menu_fmcg_sop_root"
+              action="action_fmcg_cockpit" sequence="1"
+              groups="sales_team.group_sale_salesman,stock.group_stock_user,account.group_account_invoice"/>
     <menuitem id="menu_fmcg_sop_exception" name="Exception Register" parent="menu_fmcg_sop_root"
               action="action_fmcg_sop_exception" sequence="10"/>
     <menuitem id="menu_fmcg_margin_watch" name="Margin Watch" parent="menu_fmcg_sop_root"

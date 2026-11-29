@@ -42,7 +42,7 @@ class TestViews(FmcgCommon):
         self._check_action(self.env(user=self.salesman), ACTIONS[2])
         root = self.env.ref('fmcg_sop_integrity.menu_fmcg_sop_root')
         self.assertEqual(root.name, "FMCG S&OP Control")
-        self.assertEqual(len(root.child_id), 5)
+        self.assertEqual(len(root.child_id), 6)  # Cockpit + 5 lists
 
     def test_new_partner_form_opens_and_saves(self):
         self.assertEqual(self.env['res.partner'].new({'name': 'x'}).fmcg_overdue_amount, 0)
