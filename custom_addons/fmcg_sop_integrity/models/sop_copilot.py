@@ -1,3 +1,4 @@
+import logging
 import re
 
 from odoo import api, fields, models
@@ -6,16 +7,18 @@ from .sop_exception import OPEN_STATES
 
 DOC_RE = re.compile(r'\b(S\d{3,}|WH/OUT/\d+)\b', re.IGNORECASE)
 MAX_ITEMS = 5
+_logger = logging.getLogger(__name__)
 
 # (intent, keywords) in matching order; keywords are matched as whole words/phrases
 # against the lowercased, punctuation-stripped question.
 INTENTS = (
-    ('held_summary', ('ditahan', 'tahan', 'blokir', 'diblokir', 'hold', 'held', 'protected',
-                      'terselamatkan', 'margin & piutang')),
-    ('near_expiry', ('expired', 'kedaluwarsa', 'kadaluarsa', 'expiry', 'hampir habis masa',
-                     'shelf')),
-    ('late_vendors', ('vendor', 'supplier', 'pemasok', 'telat', 'terlambat', 'lead time')),
-    ('overdue_customers', ('piutang', 'overdue', 'tunggakan', 'telat bayar', 'receivable')),
+    ('held_summary', ('ditahan', 'tertahan', 'tahan', 'blokir', 'diblokir', 'hold', 'held',
+                      'protected', 'terselamatkan', 'margin & piutang')),
+    ('near_expiry', ('expire', 'expired', 'kedaluwarsa', 'kadaluarsa', 'kadaluwarsa', 'expiry',
+                     'hampir habis masa', 'shelf')),
+    ('late_vendors', ('vendor', 'supplier', 'pemasok', 'lead time')),
+    ('overdue_customers', ('piutang', 'overdue', 'tunggakan', 'telat bayar', 'terlambat bayar',
+                           'receivable')),
     ('pending_approvals', ('approval', 'persetujuan', 'menunggu', 'approve', 'pending')),
     ('safety_alerts', ('safety', 'stok aman', 'reorder', 'restock', 'stok')),
     ('working_capital', ('modal kerja', 'working capital', 'nwc', 'cash')),
@@ -38,9 +41,15 @@ def _normalize(text):
     return ' '.join(re.sub(r'[^\w\s]', ' ', (text or '').lower()).split())
 
 
-KEYWORDS = tuple(
-    (intent, tuple(re.compile(r'\b%s\b' % re.escape(_normalize(k))) for k in words))
-    for intent, words in INTENTS)
+def _patterns(multi):
+    # multi-word phrases match exactly; single words match as word prefixes (tahan, tahanan...)
+    return tuple(
+        (intent, tuple(re.compile(r'\b%s%s' % (re.escape(n), r'\b' if multi else r'\w*'))
+                       for n in (_normalize(k) for k in words) if (' ' in n) == multi))
+        for intent, words in INTENTS)
+
+
+PHRASES, WORDS = _patterns(True), _patterns(False)
 
 
 class FmcgSopCopilot(models.AbstractModel):
@@ -57,10 +66,15 @@ class FmcgSopCopilot(models.AbstractModel):
             intent, handler = 'audit_document', lambda: self._audit_document(match.group(1))
         else:
             norm = _normalize(text)
-            intent = next((i for i, pats in KEYWORDS if any(p.search(norm) for p in pats)),
-                          'fallback')
+            intent = next((i for table in (PHRASES, WORDS) for i, pats in table
+                           if any(p.search(norm) for p in pats)), 'fallback')
             handler = getattr(self, '_answer_%s' % intent, None) or self._answer_fallback
-        answer, links = handler()
+        try:
+            answer, links = handler()
+        except Exception:
+            _logger.exception("Copilot failed on intent %s", intent)
+            intent = 'error'
+            answer, links = self._answer_fallback()
         return {'intent': intent, 'answer': answer,
                 'links': [l for l in links if l['ids']][:MAX_ITEMS]}
 
@@ -86,6 +100,11 @@ class FmcgSopCopilot(models.AbstractModel):
     @staticmethod
     def _link(label, model, records):
         return {'label': label, 'model': model, 'ids': records.ids}
+
+    @api.model
+    def _label(self, field, key):
+        return dict(self.env['fmcg.sop.exception']._fields[field]._description_selection(
+            self.env)).get(key, key)
 
     @api.model
     def _help_text(self):
@@ -120,33 +139,42 @@ class FmcgSopCopilot(models.AbstractModel):
 
     @api.model
     def _answer_near_expiry(self):
-        lots = self.env['fmcg.sop.exception']._cockpit_near_expiry_lots().sorted(
-            lambda l: (l.expiration_date, l.id))
+        lots = self.env['fmcg.sop.exception']._cockpit_near_expiry_lots()
         if not lots:
             return "Tidak ada batch yang kedaluwarsa dalam 30 hari.", []
         now = fields.Datetime.now()
-        lines = ["%d batch kedaluwarsa dalam 30 hari:" % len(lots)]
-        for lot in lots[:MAX_ITEMS]:
-            days = (lot.expiration_date - now).days
-            when = "%d hari lagi" % days if days >= 0 else "lewat %d hari" % -days
+        upcoming = lots.filtered(lambda l: l.expiration_date >= now).sorted(
+            lambda l: (l.expiration_date, l.id))
+        passed = (lots - upcoming).sorted(lambda l: (l.expiration_date, l.id))
+        shown = (upcoming + passed)[:MAX_ITEMS]
+        lines = ["%d batch akan kedaluwarsa ≤30 hari, %d sudah lewat" % (
+            len(upcoming), len(passed))]
+        for lot in shown:
+            delta = lot.expiration_date - now
+            if lot in upcoming and delta.days > 0:
+                when = "%d hari lagi" % delta.days
+            elif lot in upcoming or (now - lot.expiration_date).days == 0:
+                when = "kedaluwarsa hari ini"
+            else:
+                when = "lewat %d hari" % (now - lot.expiration_date).days
             lines.append("%s — %s — %s — %g" % (
                 lot.name, lot.product_id.display_name, when, lot.product_qty))
-        return "\n".join(lines), [self._link("Batch hampir expired", 'stock.lot', lots)]
+        return "\n".join(lines), [self._link("Batch hampir expired", 'stock.lot', shown)]
 
     @api.model
     def _answer_late_vendors(self):
         sellers = self.env['product.supplierinfo'].sudo().search(
             [('fmcg_delivery_count', '>', 0)]).sorted(
-            lambda s: (s.delay - s.fmcg_actual_lead_time, -s.fmcg_lead_time_variance))
+            lambda s: (-s.fmcg_actual_lead_time, -s.fmcg_lead_time_variance, s.id))
         if not sellers:
             return "Belum ada lead time vendor yang terukur.", []
-        lines = ["Vendor paling telat dari janji:"]
+        lines = ["Vendor dengan lead time terlama:"]
         for s in sellers[:MAX_ITEMS]:
-            lines.append("%s — %s: aktual %.1f hari vs janji %d hari (σ %.1f)" % (
-                s.partner_id.name, s.product_tmpl_id.name, s.fmcg_actual_lead_time, s.delay,
-                s.fmcg_lead_time_variance ** 0.5))
+            lines.append("%s — %s: rata-rata %.1f hari (σ %.1f), %d penerimaan" % (
+                s.partner_id.name, s.product_tmpl_id.name, s.fmcg_actual_lead_time,
+                s.fmcg_lead_time_variance ** 0.5, s.fmcg_delivery_count))
         return "\n".join(lines), [self._link(
-            "Vendor telat", 'product.supplierinfo', sellers[:MAX_ITEMS])]
+            "Vendor lead time terlama", 'product.supplierinfo', sellers[:MAX_ITEMS])]
 
     @api.model
     def _answer_overdue_customers(self):
@@ -171,7 +199,7 @@ class FmcgSopCopilot(models.AbstractModel):
         now = fields.Datetime.now()
         lines = ["%d approval menunggu (terlama dulu):" % len(rows)]
         lines += ["%s — %s — %s — %d hari" % (
-            r.name, r.rule, r.partner_id.name or '-', (now - r.create_date).days)
+            r.name, self._label('rule', r.rule), r.partner_id.name or '-', (now - r.create_date).days)
             for r in rows[:MAX_ITEMS]]
         return "\n".join(lines), [self._link(
             "Approval menunggu", 'fmcg.sop.exception', rows[:MAX_ITEMS])]
@@ -224,7 +252,8 @@ class FmcgSopCopilot(models.AbstractModel):
         for row in rows[:MAX_ITEMS]:
             lines.append("%s — %s (%s): terukur %.4g vs batas %.4g" % (
                 'Terbuka' if row.state in OPEN_STATES else 'Selesai',
-                row.rule, row.state, row.measured_value, row.threshold))
+                self._label('rule', row.rule), self._label('state', row.state),
+                row.measured_value, row.threshold))
         return "\n".join(lines), [
             self._link(doc.name, doc._name, doc),
             self._link("Register %s" % doc.name, 'fmcg.sop.exception', rows[:MAX_ITEMS])]

@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.tests.common import tagged
+from odoo.tools import mute_logger
 
 from .common import FmcgCommon
 
@@ -78,16 +80,67 @@ class TestCopilot(FmcgCommon):
         self.assertEqual(self._link(res, 'stock.lot')['ids'][0], lot.id)
 
     def test_late_vendors(self):
-        self.seller.write({
-            'fmcg_delivery_count': 3, 'fmcg_actual_lead_time': 500.0,
-            'fmcg_lead_time_variance': 4.0, 'delay': 1})
+        slow = self.env['product.product'].create({
+            'name': 'Slow Item', 'type': 'consu', 'is_storable': True})
+        slow_seller = self.env['product.supplierinfo'].create({
+            'partner_id': self.vendor.id, 'product_tmpl_id': slow.product_tmpl_id.id,
+            'price': 1, 'delay': 1})
+        for days in (498.0, 500.0, 502.0):  # real sync path: delay follows the mean
+            slow_seller._fmcg_register_lead_time(days)
+        for days in (490.0, 492.0):
+            self.seller._fmcg_register_lead_time(days)
         res = self.copilot.ask("Vendor mana paling sering telat?")
         self._check_shape(res, 'late_vendors')
-        self.assertIn('Dairy Vendor', res['answer'])
-        self.assertIn('UHT Milk 1L', res['answer'])
-        self.assertIn('aktual 500', res['answer'])
-        self.assertIn('janji 1 hari', res['answer'])
-        self.assertEqual(self._link(res, 'product.supplierinfo')['ids'][0], self.seller.id)
+        self.assertNotIn('vs janji', res['answer'])
+        self.assertIn("Vendor dengan lead time terlama:", res['answer'])
+        self.assertIn("Dairy Vendor — Slow Item: rata-rata 500.0 hari (σ 2.0), 3 penerimaan",
+                      res['answer'])
+        self.assertLess(res['answer'].index('Slow Item'), res['answer'].index('UHT Milk 1L'))
+        ids = self._link(res, 'product.supplierinfo')['ids']
+        self.assertLess(ids.index(slow_seller.id), ids.index(self.seller.id))
+
+    def test_keyword_routing(self):
+        for text, intent in (
+                ("Pelanggan mana yang telat bayar?", 'overdue_customers'),
+                ("Vendor mana paling sering telat?", 'late_vendors'),
+                ("Berapa modal kerja yang tertahan di stok?", 'working_capital'),
+                ("Kredit tertahan berapa?", 'held_summary'),
+                ("Barang kadaluwarsa apa saja?", 'near_expiry')):
+            self.assertEqual(self.copilot.ask(text)['intent'], intent, text)
+
+    def test_near_expiry_orders_upcoming_first(self):
+        gone = self._lot(-3)
+        gone.name = 'CPLOT-GONE'
+        soon = self._lot(10)
+        soon.name = 'CPLOT-SOON'
+        today = self._lot(0)
+        today.expiration_date = fields.Datetime.now() - timedelta(hours=12)
+        today.name = 'CPLOT-TODAY'
+        res = self.copilot.ask("Batch mana yang hampir expired?")
+        answer = res['answer']
+        self.assertRegex(answer.split('\n')[0], r'^\d+ batch akan kedaluwarsa ≤30 hari, \d+ sudah lewat$')
+        self.assertLess(answer.index('CPLOT-SOON'), answer.index('CPLOT-GONE'))
+        self.assertIn('lewat 3 hari', answer)
+        self.assertRegex(answer, r'CPLOT-TODAY — .* — kedaluwarsa hari ini')
+
+    def test_labels_not_raw_keys(self):
+        so = self._so()
+        self._row('zero_cost', so, state='requested')
+        audit = self.copilot.ask("Audit %s" % so.name)['answer']
+        self.assertIn('Zero Cost (Approval Requested)', audit)
+        self.assertNotIn('zero_cost', audit)
+        self.assertNotIn('(requested)', audit)
+        pending = self.copilot.ask("approval menunggu")['answer']
+        self.assertIn('Zero Cost', pending)
+        self.assertNotIn('zero_cost', pending)
+
+    def test_handler_error_falls_back(self):
+        with patch.object(self.registry['fmcg.sop.copilot'], '_answer_near_expiry',
+                          side_effect=ValueError("boom")), mute_logger(
+                              'odoo.addons.fmcg_sop_integrity.models.sop_copilot'):
+            res = self.copilot.ask("Batch mana yang hampir expired?")
+        self.assertEqual(res['intent'], 'error')
+        self.assertTrue(res['answer'].startswith("Belum bisa menjawab itu."))
 
     def test_overdue_customers(self):
         self._invoice(self.customer_mt, 900000000000, -60)
@@ -156,7 +209,7 @@ class TestCopilot(FmcgCommon):
         res = self.copilot.ask("tolong audit order %s ya" % so.name.lower())
         self._check_shape(res, 'audit_document')
         self.assertIn(so.name, res['answer'])
-        self.assertIn('margin', res['answer'])
+        self.assertIn('Margin (Blocked)', res['answer'])
         self.assertIn('5.0%', res['answer'])
         self.assertEqual(self._link(res, 'sale.order')['ids'], [so.id])
         self.assertEqual(self._link(res, 'fmcg.sop.exception')['ids'], [row.id])
@@ -167,7 +220,7 @@ class TestCopilot(FmcgCommon):
         res = self.copilot.ask("Audit %s" % picking.name)
         self._check_shape(res, 'audit_document')
         self.assertIn(picking.name, res['answer'])
-        self.assertIn('credit', res['answer'])
+        self.assertIn('Credit Limit (Approval Requested)', res['answer'])
         self.assertEqual(self._link(res, 'stock.picking')['ids'], [picking.id])
         self.assertEqual(self._link(res, 'fmcg.sop.exception')['ids'], [row.id])
 
