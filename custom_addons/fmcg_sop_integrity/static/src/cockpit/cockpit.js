@@ -6,14 +6,16 @@ import { useService } from "@web/core/utils/hooks";
 import { loadBundle } from "@web/core/assets";
 import { _t } from "@web/core/l10n/translation";
 
-// Palette (global constraints). Kept here only for Chart.js, which cannot read CSS variables.
+// Chart colours per rule, matching the card each rule feeds (margin/zero-cost -> Royal card,
+// forecast -> Canary, overdue/credit -> Obsidian card, shelf life -> Teal).
 const PALETTE = {
     royal: "#2563EB",
-    royalTint: "#93C5FD",
+    royalTint: "#93B4F8",
     teal: "#4B8396",
     obsidian: "#141414",
+    obsidianGrey: "#4B5563",
     canary: "#FDE047",
-    zinc: "#A1A1AA",
+    canaryEdge: "#CA8A04",
 };
 
 const RULE_LABELS = {
@@ -29,9 +31,11 @@ const RULE_COLORS = {
     zero_cost: PALETTE.royalTint,
     forecast: PALETTE.canary,
     overdue: PALETTE.obsidian,
-    credit: PALETTE.teal,
-    shelf_life: PALETTE.zinc,
+    credit: PALETTE.obsidianGrey,
+    shelf_life: PALETTE.teal,
 };
+// Canary needs an edge to read against the light panel.
+const RULE_BORDERS = { forecast: PALETTE.canaryEdge };
 
 // Rail views: which cards each view shows, and the native list a second click opens.
 const VIEWS = [
@@ -83,6 +87,7 @@ export class FmcgCockpit extends Component {
         this.action = useService("action");
         this.chartRef = useRef("trendChart");
         this.chart = null;
+        this.loadSeq = 0; // guards against out-of-order responses on fast period toggles
         this.views = VIEWS;
         this.weekdays = WEEKDAYS;
         this.state = useState({
@@ -110,22 +115,30 @@ export class FmcgCockpit extends Component {
     // ---- data ------------------------------------------------------------------------
 
     async load() {
+        const seq = ++this.loadSeq;
         this.state.loading = true;
         try {
-            this.state.data = await this.orm.call("fmcg.sop.exception", "cockpit_data", [
+            const data = await this.orm.call("fmcg.sop.exception", "cockpit_data", [
                 this.state.period,
             ]);
-            this.state.error = false;
+            if (seq === this.loadSeq) {
+                this.state.data = data;
+                this.state.error = false;
+            }
         } catch (e) {
-            this.state.error = true;
+            if (seq === this.loadSeq) {
+                this.state.error = true;
+            }
             throw e;
         } finally {
-            this.state.loading = false;
+            if (seq === this.loadSeq) {
+                this.state.loading = false;
+            }
         }
     }
 
     setPeriod(period) {
-        if (period !== this.state.period) {
+        if (period !== this.state.period && !this.state.loading) {
             this.state.period = period;
             this.load();
         }
@@ -400,11 +413,19 @@ export class FmcgCockpit extends Component {
             label: String(RULE_LABELS[rule]),
             data: trend.map((m) => m.counts[rule] || 0),
             backgroundColor: RULE_COLORS[rule],
+            borderColor: RULE_BORDERS[rule] || RULE_COLORS[rule],
+            borderWidth: RULE_BORDERS[rule] ? 1 : 0,
             borderRadius: 6,
             borderSkipped: false,
             maxBarThickness: 22,
         }));
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // Ink colours come from the palette variables on the cockpit root.
+        const css = getComputedStyle(canvas.closest(".o_fmcg_cockpit") || canvas);
+        const token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        const ink = token("--fmcg-ink", "#18181B");
+        const ink2 = token("--fmcg-ink-2", "#52525B");
+        const ink3 = token("--fmcg-ink-3", "#A1A1AA");
         this.chart = new window.Chart(canvas, {
             type: "bar",
             data: { labels, datasets },
@@ -415,16 +436,16 @@ export class FmcgCockpit extends Component {
                 plugins: {
                     legend: {
                         position: "bottom",
-                        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, color: "#52525B" },
+                        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, color: ink2 },
                     },
-                    tooltip: { backgroundColor: "#18181B", cornerRadius: 10, padding: 10 },
+                    tooltip: { backgroundColor: ink, cornerRadius: 10, padding: 10 },
                 },
                 scales: {
-                    x: { stacked: true, grid: { display: false }, ticks: { color: "#71717A" } },
+                    x: { stacked: true, grid: { display: false }, ticks: { color: ink2 } },
                     y: {
                         stacked: true,
                         beginAtZero: true,
-                        ticks: { precision: 0, color: "#A1A1AA" },
+                        ticks: { precision: 0, color: ink3 },
                         grid: { color: "rgba(24,24,27,0.06)" },
                         border: { display: false },
                     },

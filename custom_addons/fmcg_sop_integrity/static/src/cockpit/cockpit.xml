@@ -90,6 +90,14 @@
                                 <t t-else="">Loading…</t>
                                 <t t-if="!isOverview"> · <t t-esc="currentView.label"/></t>
                             </div>
+                            <div class="o_fmcg_segment o_fmcg_segment_dark" role="group" aria-label="Period">
+                                <button type="button" t-att-class="{ 'is-active': state.period === 'month' }"
+                                        t-att-disabled="state.loading" t-att-aria-pressed="state.period === 'month' ? 'true' : 'false'"
+                                        t-on-click="() => this.setPeriod('month')">This month</button>
+                                <button type="button" t-att-class="{ 'is-active': state.period === '30d' }"
+                                        t-att-disabled="state.loading" t-att-aria-pressed="state.period === '30d' ? 'true' : 'false'"
+                                        t-on-click="() => this.setPeriod('30d')">Last 30 days</button>
+                            </div>
                         </div>
 
                         <div class="o_fmcg_kpis">
@@ -116,12 +124,6 @@
                             </t>
                         </div>
 
-                        <div class="o_fmcg_segment o_fmcg_segment_dark" role="group" aria-label="Period">
-                            <button type="button" t-att-class="{ 'is-active': state.period === 'month' }"
-                                    t-on-click="() => this.setPeriod('month')">This month</button>
-                            <button type="button" t-att-class="{ 'is-active': state.period === '30d' }"
-                                    t-on-click="() => this.setPeriod('30d')">Last 30 days</button>
-                        </div>
                     </header>
 
                     <div class="o_fmcg_body">
@@ -172,10 +174,13 @@
                                                 <t t-if="card.key === 'approvals' and state.data.approvals.length">
                                                     <ul class="o_fmcg_queue">
                                                         <t t-foreach="state.data.approvals.slice(0, 3)" t-as="row" t-key="row.id">
-                                                            <li t-on-click="() => this.openApproval(row)" t-att-title="'Open ' + row.name">
-                                                                <span class="o_fmcg_queue_name" t-esc="row.name"/>
-                                                                <span class="o_fmcg_queue_partner" t-esc="row.partner"/>
-                                                                <span class="o_fmcg_queue_age"><t t-esc="row.age_days"/>d</span>
+                                                            <li>
+                                                                <button type="button" class="o_fmcg_queue_row"
+                                                                        t-on-click="() => this.openApproval(row)" t-att-title="'Open ' + row.name">
+                                                                    <span class="o_fmcg_queue_name" t-esc="row.name"/>
+                                                                    <span class="o_fmcg_queue_partner" t-esc="row.partner"/>
+                                                                    <span class="o_fmcg_queue_age"><t t-esc="row.age_days"/>d</span>
+                                                                </button>
                                                             </li>
                                                         </t>
                                                     </ul>
@@ -301,17 +306,25 @@
                 </t>
                 <t t-foreach="cal.cells" t-as="cell" t-key="cell.key">
                     <div t-if="cell.blank" class="o_fmcg_cal_cell is-blank"/>
-                    <button t-else="" type="button" class="o_fmcg_cal_cell"
-                            t-att-class="{ 'is-today': cell.today, 'has-events': cell.active }"
-                            t-att-disabled="!cell.active" t-att-title="cell.active ? dayTitle(cell) : null"
-                            t-on-click="() => this.openDay(cell, 'expiries')">
+                    <!-- The cell is a mouse shortcut; the dot buttons are the keyboard-reachable controls. -->
+                    <div t-else="" class="o_fmcg_cal_cell"
+                         t-att-class="{ 'is-today': cell.today, 'has-events': cell.active }"
+                         t-att-title="cell.active ? dayTitle(cell) : null"
+                         t-on-click="() => cell.active and this.openDay(cell, 'expiries')">
                         <span class="o_fmcg_cal_num" t-esc="cell.day"/>
                         <span class="o_fmcg_cal_dots" t-if="cell.active">
-                            <i t-if="cell.expiries.length" class="o_fmcg_dot o_fmcg_dot_exp"/>
-                            <i t-if="cell.receipts.length" class="o_fmcg_dot o_fmcg_dot_rcv"
-                               t-on-click.stop="() => this.openDay(cell, 'receipts')"/>
+                            <button t-if="cell.expiries.length" type="button" class="o_fmcg_dot_btn"
+                                    t-att-aria-label="cell.expiries.length + ' lot(s) expiring on day ' + cell.day"
+                                    t-on-click.stop="() => this.openDay(cell, 'expiries')">
+                                <i class="o_fmcg_dot o_fmcg_dot_exp"/>
+                            </button>
+                            <button t-if="cell.receipts.length" type="button" class="o_fmcg_dot_btn"
+                                    t-att-aria-label="cell.receipts.length + ' receipt(s) due on day ' + cell.day"
+                                    t-on-click.stop="() => this.openDay(cell, 'receipts')">
+                                <i class="o_fmcg_dot o_fmcg_dot_rcv"/>
+                            </button>
                         </span>
-                    </button>
+                    </div>
                 </t>
             </div>
             <p t-if="cal.empty" class="o_fmcg_empty">No expiries or receipts scheduled this month</p>

@@ -189,13 +189,19 @@ class FmcgSopException(models.Model):
         }
 
     @api.model
+    def _cockpit_caption(self, count, singular, plural):
+        """'1 order …' / '2 orders …': pick the form by count, then fill the number."""
+        return (singular if count == 1 else plural) % count
+
+    @api.model
     def _cockpit_cards(self, money, requested):
-        def money_card(key, title, part, caption):
+        def money_card(key, title, part, singular, plural):
             records = self.env[part['model']].sudo().browse(part['ids'])
             return {
                 'key': key, 'title': title, 'value': part['value'],
                 'display': self._fmcg_rp(part['value']),
-                'caption': caption % len(part['ids']), 'model': part['model'],
+                'caption': self._cockpit_caption(len(part['ids']), singular, plural),
+                'model': part['model'],
                 'ids': part['ids'], 'avatars': self._initials(records.partner_id.mapped('name')),
             }
 
@@ -206,19 +212,25 @@ class FmcgSopException(models.Model):
         vendors = [t._fmcg_main_seller().partner_id.name for t in alerts]
         return [
             money_card('margin', _("Margin gap blocked"), money['margin_gap'],
-                       _("%d orders below the margin floor")),
+                       _("%d order below the margin floor"), _("%d orders below the margin floor")),
             money_card('shelf_life', _("Shelf-life SLA holds"), money['shelf_life_avoided'],
+                       _("%d delivery held for short shelf life"),
                        _("%d deliveries held for short shelf life")),
             money_card('credit', _("Credit exposure held"), money['credit_held'],
+                       _("%d delivery held for credit or overdue"),
                        _("%d deliveries held for credit or overdue")),
             money_card('forecast', _("Forecast spikes blocked"), money['forecast_excess'],
-                       _("%d orders over the forecast cap")),
+                       _("%d order over the forecast cap"), _("%d orders over the forecast cap")),
             {'key': 'safety', 'title': _("Safety-stock alerts"), 'value': len(alerts),
              'display': str(len(alerts)),
-             'caption': _("%d lead-time corrections from received orders", corrections),
+             'caption': self._cockpit_caption(
+                 corrections, _("%d lead-time correction from received orders"),
+                 _("%d lead-time corrections from received orders")),
              'model': 'product.template', 'ids': alerts.ids, 'avatars': self._initials(vendors)},
             {'key': 'approvals', 'title': _("Approvals queue"), 'value': len(requested),
-             'display': str(len(requested)), 'caption': _("%d overrides waiting", len(requested)),
+             'display': str(len(requested)),
+             'caption': self._cockpit_caption(
+                 len(requested), _("%d override waiting"), _("%d overrides waiting")),
              'model': 'fmcg.sop.exception', 'ids': requested.ids,
              'avatars': self._initials(requested.partner_id.mapped('name'))},
         ]

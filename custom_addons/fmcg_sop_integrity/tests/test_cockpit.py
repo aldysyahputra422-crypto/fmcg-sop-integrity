@@ -124,6 +124,20 @@ class TestCockpit(FmcgCommon):
         self.assertIn(picking.id, credit['ids'])
         self.assertGreaterEqual(credit['value'], 2 * 3000)
 
+    def test_card_captions_singular_plural(self):
+        Exc = self.env['fmcg.sop.exception']
+        self.assertEqual(Exc._cockpit_caption(1, "%d order", "%d orders"), "1 order")
+        self.assertEqual(Exc._cockpit_caption(2, "%d order", "%d orders"), "2 orders")
+        self.assertEqual(Exc._cockpit_caption(0, "%d order", "%d orders"), "0 orders")
+        one, two = self._so(), self._so()
+        money = self._money()
+        money['margin_gap'] = {'value': 1.0, 'model': 'sale.order', 'ids': one.ids}
+        money['forecast_excess'] = {'value': 1.0, 'model': 'sale.order', 'ids': (one | two).ids}
+        cards = {c['key']: c for c in Exc._cockpit_cards(money, Exc.browse())}
+        self.assertEqual(cards['margin']['caption'], "1 order below the margin floor")
+        self.assertEqual(cards['forecast']['caption'], "2 orders over the forecast cap")
+        self.assertEqual(cards['approvals']['caption'], "0 overrides waiting")
+
     def test_cockpit_data_shape(self):
         data = self.env['fmcg.sop.exception'].cockpit_data('month')
         self.assertEqual(set(data), {
