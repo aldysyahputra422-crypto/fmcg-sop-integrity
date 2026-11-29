@@ -52,7 +52,7 @@ class TestCopilot(FmcgCommon):
 
     def test_held_summary_agrees_with_cockpit(self):
         so = self._so()
-        self._row('margin', so)
+        self._row('margin', so, amount_at_block=so._fmcg_margin_gap_amount())
         res = self.copilot.ask("Berapa total margin & piutang yang ditahan?")
         self._check_shape(res, 'held_summary')
         b = self.env['fmcg.sop.exception']._cockpit_bounds('month')
@@ -89,7 +89,7 @@ class TestCopilot(FmcgCommon):
             slow_seller._fmcg_register_lead_time(days)
         for days in (490.0, 492.0):
             self.seller._fmcg_register_lead_time(days)
-        res = self.copilot.ask("Vendor mana paling sering telat?")
+        res = self.copilot.ask("Vendor mana lead time-nya paling lama?")
         self._check_shape(res, 'late_vendors')
         self.assertNotIn('vs janji', res['answer'])
         self.assertIn("Vendor dengan lead time terlama:", res['answer'])
@@ -102,6 +102,7 @@ class TestCopilot(FmcgCommon):
     def test_keyword_routing(self):
         for text, intent in (
                 ("Pelanggan mana yang telat bayar?", 'overdue_customers'),
+                ("Vendor mana lead time-nya paling lama?", 'late_vendors'),
                 ("Vendor mana paling sering telat?", 'late_vendors'),
                 ("Berapa modal kerja yang tertahan di stok?", 'working_capital'),
                 ("Kredit tertahan berapa?", 'held_summary'),
@@ -243,6 +244,7 @@ class TestCopilot(FmcgCommon):
                                        'audit_document')):
             self.assertEqual(self.copilot.ask(text)['intent'], intent)
         self.assertEqual(asks[3], "Audit order %s" % so.name)
+        self.assertEqual(asks[2], "Vendor mana lead time-nya paling lama?")
 
     def test_quick_asks_without_open_row(self):
         self.env['fmcg.sop.exception'].sudo().search([]).write({'state': 'approved'})
@@ -258,11 +260,38 @@ class TestCopilot(FmcgCommon):
 
     def test_runs_as_user(self):
         so = self._so()
+        so.user_id = self.salesman
         self._row('margin', so)
+        self._lot(5)  # a near-expiry lot, so the batch answer reads stock.lot records
         copilot = self.copilot.with_user(self.salesman)
         for text in ("Berapa margin & piutang yang ditahan?", "Batch mana yang hampir expired?",
-                     "Vendor mana paling sering telat?", "Audit order %s" % so.name,
+                     "Vendor mana lead time-nya paling lama?", "Audit order %s" % so.name,
                      "piutang overdue", "approval menunggu", "stok restock",
                      "modal kerja", "bantuan", "halo"):
-            self.assertTrue(copilot.ask(text)['answer'], text)
+            res = copilot.ask(text)
+            self.assertTrue(res['answer'], text)
+            self.assertNotEqual(res['intent'], 'error', text)  # a handler error is a failure
+        self.assertIn(so.name, copilot.ask("Audit order %s" % so.name)['answer'])
         self.assertEqual(len(copilot.quick_asks()), 4)
+
+    def test_audit_respects_record_rules(self):
+        # a salesman with "own documents only" cannot audit another rep's order
+        other_rep = self._create_user('fmcg_salesman2', ['sales_team.group_sale_salesman'])
+        theirs = self._so()
+        theirs.user_id = other_rep
+        mine = self._so()
+        mine.user_id = self.salesman
+        self._row('margin', theirs, measured_value=0.05, threshold=0.08)
+        copilot = self.copilot.with_user(self.salesman)
+        res = copilot.ask("Audit order %s" % theirs.name)
+        self.assertEqual(res['intent'], 'audit_document')
+        self.assertIn("Dokumen %s tidak ditemukan." % theirs.name, res['answer'])
+        self.assertNotIn('Margin', res['answer'])
+        self.assertEqual(res['links'], [])
+        res = copilot.ask("Audit order %s" % mine.name)
+        self.assertIn("%s — status" % mine.name, res['answer'])
+        # a stock user audits a delivery under his own (stock) rights
+        picking = self._delivery(self.customer_mt, self._lot(100))
+        stock_copilot = self.copilot.with_user(self.stock_user)
+        self.assertIn("%s — status" % picking.name,
+                      stock_copilot.ask("Audit %s" % picking.name)['answer'])

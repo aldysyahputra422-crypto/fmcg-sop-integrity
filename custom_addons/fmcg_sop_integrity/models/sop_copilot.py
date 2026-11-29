@@ -28,7 +28,7 @@ INTENTS = (
 HELP_LINES = (
     "Berapa margin & piutang yang ditahan bulan ini?",
     "Batch mana yang hampir expired?",
-    "Vendor mana paling sering telat?",
+    "Vendor mana lead time-nya paling lama?",
     "Audit order S00790 atau WH/OUT/00012",
     "Pelanggan mana yang piutangnya overdue?",
     "Approval apa yang masih menunggu?",
@@ -60,6 +60,7 @@ class FmcgSopCopilot(models.AbstractModel):
 
     @api.model
     def ask(self, text):
+        self.env['fmcg.sop.exception']._cockpit_check_user()
         text = str(text or '')[:500]
         match = DOC_RE.search(text)
         if match:
@@ -80,6 +81,7 @@ class FmcgSopCopilot(models.AbstractModel):
 
     @api.model
     def quick_asks(self):
+        self.env['fmcg.sop.exception']._cockpit_check_user()
         rows = self.env['fmcg.sop.exception'].sudo().search([
             ('state', 'in', OPEN_STATES), ('res_model', '=', 'sale.order')])
         order = self.env['sale.order'].sudo().search(
@@ -87,7 +89,7 @@ class FmcgSopCopilot(models.AbstractModel):
         return [
             "Berapa margin & piutang yang ditahan bulan ini?",
             "Batch mana yang hampir expired?",
-            "Vendor mana paling sering telat?",
+            "Vendor mana lead time-nya paling lama?",
             "Audit order %s" % order.name if order else "Apa yang bisa kamu jawab?",
         ]
 
@@ -234,8 +236,13 @@ class FmcgSopCopilot(models.AbstractModel):
 
     @api.model
     def _audit_document(self, name):
+        # the document is looked up under the user's own rights (record rules apply); only
+        # the register rows of a document the user can read are read with sudo
         for model in ('sale.order', 'stock.picking'):
-            doc = self.env[model].sudo().search([('name', '=ilike', name)], limit=1)
+            Model = self.env[model]
+            if not Model.has_access('read'):
+                continue
+            doc = Model.search([('name', '=ilike', name)], limit=1)
             if doc:
                 break
         else:

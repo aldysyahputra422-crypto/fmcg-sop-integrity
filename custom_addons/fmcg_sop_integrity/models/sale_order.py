@@ -77,10 +77,12 @@ class SaleOrder(models.Model):
         partner = self.partner_id.id
         lines = self._fmcg_lines()
 
+        gap = self._fmcg_margin_gap_amount()
         if lines and float_compare(self.margin_percent, MIN_MARGIN, precision_digits=4) < 0:
             failures.append({
                 'rule': 'margin', 'partner_id': partner, 'product_id': False,
                 'measured_value': self.margin_percent, 'threshold': MIN_MARGIN,
+                'amount': gap,
                 'message': _("%(order)s: margin %(margin).2f%% < %(min).2f%%",
                              order=self.name, margin=self.margin_percent * 100,
                              min=MIN_MARGIN * 100),
@@ -91,13 +93,19 @@ class SaleOrder(models.Model):
                 failures.append({
                     'rule': 'zero_cost', 'partner_id': partner,
                     'product_id': line.product_id.id,
-                    'measured_value': 0.0, 'threshold': 0.0,
+                    'measured_value': 0.0, 'threshold': 0.0, 'amount': gap,
                     'message': _("%(order)s: %(product)s has no cost",
                                  order=self.name, product=line.product_id.display_name),
                 })
 
         failures += self._fmcg_forecast_failures(lines, pending)
         return failures
+
+    def _fmcg_margin_gap_amount(self):
+        """Rupiah below the margin floor: max(0, 8% x untaxed - margin), at this moment."""
+        self.ensure_one()
+        order = self.sudo()
+        return max(0.0, MIN_MARGIN * order.amount_untaxed - order.margin)
 
     def _fmcg_forecast_qty(self, lines):
         qty = defaultdict(float)
@@ -143,6 +151,7 @@ class SaleOrder(models.Model):
                 failures.append({
                     'rule': 'forecast', 'partner_id': self.partner_id.id,
                     'product_id': product.id, 'measured_value': total, 'threshold': limit,
+                    'amount': max(0.0, total - limit) * product.sudo().standard_price,
                     'message': _("%(order)s: %(product)s %(qty)s exceeds 150%% of monthly "
                                  "forecast cap (%(limit)s)",
                                  order=self.name, product=product.display_name,

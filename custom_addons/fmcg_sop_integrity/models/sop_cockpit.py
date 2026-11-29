@@ -4,14 +4,16 @@ import pytz
 from dateutil.relativedelta import relativedelta
 
 from odoo import Command, _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
-from .sale_order import MIN_MARGIN
 from .sop_exception import OPEN_STATES
 
 NEAR_EXPIRY_DAYS = 30
 TREND_MONTHS = 6
 RULES = ('margin', 'zero_cost', 'forecast', 'overdue', 'credit', 'shelf_life')
+# same groups as the cockpit menu
+COCKPIT_GROUPS = ('sales_team.group_sale_salesman', 'stock.group_stock_user',
+                  'account.group_account_invoice')
 
 
 class FmcgSopException(models.Model):
@@ -56,6 +58,15 @@ class FmcgSopException(models.Model):
                 'label': self._cockpit_local(now).strftime('%B %Y')}
 
     @api.model
+    def _cockpit_check_user(self):
+        """Cockpit and Copilot entry points: the menu's groups only, also over RPC."""
+        if self.env.su:
+            return
+        if not any(self.env.user.has_group(g) for g in COCKPIT_GROUPS):
+            raise AccessError(_("The S&OP cockpit is open to sales, inventory and "
+                                "accounting users only."))
+
+    @api.model
     def _initials(self, names):
         """Up to 4 distinct initials (first letters of the first two words)."""
         out = []
@@ -76,55 +87,60 @@ class FmcgSopException(models.Model):
     # ---- money engine ----------------------------------------------------------------
 
     @api.model
+    def _cockpit_latest(self, rows, key):
+        """Latest row per key (a document, or a document and product): a register row that is
+        rejected and then blocked again must not count the same money twice."""
+        latest = {}
+        for row in rows.sorted('id'):
+            latest[key(row)] = row
+        return self.browse([r.id for r in latest.values()])
+
+    @api.model
     def _cockpit_money(self, date_from, date_to):
         """Rupiah protected in [date_from, date_to) plus working capital at risk now.
-        Read with sudo (aggregate, read-only) so sales users can see the cockpit."""
+        Each part sums `amount_at_block`, the value the guard put on the block when it fired,
+        over the rows created in the period that were not approved (an approved override is a
+        risk the business accepted, not money protected). Read with sudo (aggregate,
+        read-only) so sales users can see the cockpit."""
         rows = self.sudo().search([
-            ('create_date', '>=', date_from), ('create_date', '<', date_to)])
+            ('create_date', '>=', date_from), ('create_date', '<', date_to),
+            ('state', '!=', 'approved')])
         Order = self.env['sale.order'].sudo()
         Picking = self.env['stock.picking'].sudo()
 
         def docs(model, selected):
             return model.browse(sorted(set(selected.mapped('res_id')))).exists()
 
-        # margin gap: how far below the 8% target the blocked orders sit
-        orders = docs(Order, rows.filtered(
-            lambda r: r.rule in ('margin', 'zero_cost') and r.res_model == 'sale.order'))
-        margin_gap = sum(max(0.0, MIN_MARGIN * o.amount_untaxed - o.margin) for o in orders)
+        def amount(selected, key):
+            return sum(self.sudo()._cockpit_latest(selected, key).mapped('amount_at_block'))
+
+        # margin gap: how far below the 8% target the orders sat when they were blocked
+        margin_rows = rows.filtered(
+            lambda r: r.rule in ('margin', 'zero_cost') and r.res_model == 'sale.order')
+        orders = docs(Order, margin_rows)
+        margin_gap = amount(margin_rows.filtered(lambda r: r.res_id in orders.ids),
+                            lambda r: r.res_id)
 
         # forecast: units over the cap at cost
         forecast_rows = rows.filtered(
             lambda r: r.rule == 'forecast' and r.res_model == 'sale.order' and r.product_id)
         forecast_orders = docs(Order, forecast_rows)
-        forecast_excess = sum(
-            max(0.0, r.measured_value - r.threshold) * r.product_id.standard_price
-            for r in forecast_rows if r.res_id in forecast_orders.ids)
+        forecast_excess = amount(forecast_rows.filtered(lambda r: r.res_id in forecast_orders.ids),
+                                 lambda r: (r.res_id, r.product_id.id))
 
-        # credit held: open overdue/credit rows, valued at the SO line price (cost as fallback)
-        held = docs(Picking, rows.filtered(
-            lambda r: r.rule in ('overdue', 'credit') and r.state in OPEN_STATES
-            and r.res_model == 'stock.picking'))
-        credit_held = sum(
-            move.product_uom_qty * (move.sale_line_id.price_unit or move.product_id.standard_price)
-            for move in held.move_ids)
+        # credit held: deliveries still held (not done or cancelled) for overdue or credit
+        credit_rows = rows.filtered(
+            lambda r: r.rule in ('overdue', 'credit') and r.res_model == 'stock.picking')
+        held = docs(Picking, credit_rows).filtered(lambda p: p.state not in ('done', 'cancel'))
+        credit_held = amount(credit_rows.filtered(lambda r: r.res_id in held.ids),
+                             lambda r: r.res_id)
 
         # shelf life: short-dated lines at cost
-        # shortcut: re-derives "short-dated" here; mirrors stock.picking._fmcg_shelf_life_failures
-        avoided_picks = docs(Picking, rows.filtered(
-            lambda r: r.rule == 'shelf_life' and r.res_model == 'stock.picking'))
-        today = fields.Date.context_today(self)
-        shelf_value = 0.0
-        for picking in avoided_picks:
-            required = picking.partner_id.commercial_partner_id.fmcg_min_shelf_life_days or \
-                self.env['res.partner'].default_get(['fmcg_min_shelf_life_days'])[
-                    'fmcg_min_shelf_life_days']
-            for line in picking.move_line_ids.filtered(
-                    lambda l: l.product_id.use_expiration_date and l.quantity > 0):
-                expiry = line.lot_id.expiration_date
-                remaining = (fields.Datetime.context_timestamp(self, expiry).date() - today).days \
-                    if expiry else 0
-                if not expiry or remaining < required:
-                    shelf_value += line.quantity * line.product_id.standard_price
+        shelf_rows = rows.filtered(
+            lambda r: r.rule == 'shelf_life' and r.res_model == 'stock.picking')
+        avoided_picks = docs(Picking, shelf_rows)
+        shelf_value = amount(shelf_rows.filtered(lambda r: r.res_id in avoided_picks.ids),
+                             lambda r: (r.res_id, r.product_id.id))
 
         total = margin_gap + forecast_excess + credit_held + shelf_value
 
@@ -159,6 +175,7 @@ class FmcgSopException(models.Model):
     def cockpit_data(self, period='month', calendar_month=None):
         """Cockpit payload. `calendar_month` ('YYYY-MM', user timezone) only moves the calendar
         block; it defaults to the current month."""
+        self._cockpit_check_user()
         b = self._cockpit_bounds(period)
         Exc = self.sudo()
         money = self._cockpit_money(b['from'], b['to'])
@@ -282,13 +299,18 @@ class FmcgSopException(models.Model):
         open_so = Exc.search([
             ('state', 'in', OPEN_STATES), ('res_model', '=', 'sale.order'),
             ('res_id', 'in', orders.ids), ('rule', 'in', ('margin', 'zero_cost', 'forecast'))])
-        blocked_orders = set(open_so.mapped('res_id'))
+        # an open row only holds an order that is still a quotation: once it is re-priced and
+        # confirmed, the register row stays open but the order went through
+        blocked_orders = set(orders.browse(open_so.mapped('res_id')).filtered(
+            lambda o: o.state in ('draft', 'sent')).ids)
         stage2 = orders.filtered(lambda o: o.id not in blocked_orders)
         pickings = stage2.picking_ids
         open_pick = Exc.search([
             ('state', 'in', OPEN_STATES), ('res_model', '=', 'stock.picking'),
             ('res_id', 'in', pickings.ids), ('rule', 'in', ('overdue', 'credit', 'shelf_life'))])
-        held = set(open_pick.mapped('res_id'))
+        # likewise a delivery is only held while it is not done or cancelled
+        held = set(pickings.browse(open_pick.mapped('res_id')).filtered(
+            lambda p: p.state not in ('done', 'cancel')).ids)
         stage3 = stage2.filtered(
             lambda o: o.state == 'sale' and not held.intersection(o.picking_ids.ids))
 
@@ -315,6 +337,38 @@ class FmcgSopException(models.Model):
             if key in trend:
                 trend[key][row.rule] += 1
         return [{'month': m, 'counts': trend[m]} for m in months]
+
+
+class FmcgSopExceptionBackfill(models.Model):
+    _inherit = 'fmcg.sop.exception'
+
+    @api.model
+    def _fmcg_backfill_amounts(self):
+        """One-off: value register rows written before `amount_at_block` existed, with the
+        guards' own formulas on the documents as they are now (the best value left).
+        Rows that already carry an amount are left alone. Returns the number of rows set."""
+        rows = self.sudo().search([('amount_at_block', '=', 0)])
+        done = 0
+        for row in rows:
+            doc = self.env[row.res_model].sudo().browse(row.res_id).exists() \
+                if row.res_model in ('sale.order', 'stock.picking') else None
+            if not doc:
+                continue
+            if row.rule in ('margin', 'zero_cost'):
+                value = doc._fmcg_margin_gap_amount()
+            elif row.rule == 'forecast':
+                value = max(0.0, row.measured_value - row.threshold) * \
+                    row.product_id.standard_price
+            elif row.rule in ('overdue', 'credit'):
+                value = doc._fmcg_held_value()
+            else:  # shelf_life: the short-dated lines of the row's product
+                customer = doc.partner_id.commercial_partner_id.sudo()
+                value = sum(f['amount'] for f in doc._fmcg_shelf_life_failures(customer)
+                            if f['product_id'] == row.product_id.id)
+            if value:
+                row.amount_at_block = value
+                done += 1
+        return done
 
 
 # ---- demo history (cockpit demo database only) -----------------------------------------

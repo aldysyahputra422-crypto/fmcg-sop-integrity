@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.exceptions import AccessError
 from odoo.tests.common import tagged
 
 from .common import FmcgCommon
@@ -45,8 +46,8 @@ class TestCockpit(FmcgCommon):
     def test_margin_gap_value(self):
         so = self._so(price=100000, cost=95000)
         self.assertAlmostEqual(so.margin, 5000)
-        self._row('margin', so)
-        self._row('zero_cost', so)  # same order again: counted once
+        self._row('margin', so, amount_at_block=2500)
+        self._row('zero_cost', so, amount_at_block=3000)  # same order again: latest row once
         part = self._money()['margin_gap']
         self.assertAlmostEqual(part['value'], 3000)
         self.assertEqual((part['model'], part['ids']), ('sale.order', [so.id]))
@@ -54,7 +55,7 @@ class TestCockpit(FmcgCommon):
     def test_forecast_excess_value(self):
         so = self._so()
         self._row('forecast', so, product_id=self.product_uht.id,
-                  measured_value=160, threshold=150)
+                  measured_value=160, threshold=150, amount_at_block=30000)
         part = self._money()['forecast_excess']
         self.assertAlmostEqual(part['value'], 30000)
         self.assertEqual((part['model'], part['ids']), ('sale.order', [so.id]))
@@ -65,9 +66,11 @@ class TestCockpit(FmcgCommon):
         held.move_ids.write({'sale_line_id': so.order_line.id})
         held_cost = self._delivery(self.customer_mt, self._lot(100), qty=2)
         released = self._delivery(self.customer_mt, self._lot(100), qty=2)
-        self._row('overdue', held)
-        self._row('credit', held_cost, state='requested')
-        self._row('credit', released, state='approved')  # no longer held
+        self._row('overdue', held, amount_at_block=held._fmcg_held_value())
+        self._row('credit', held_cost, state='requested',
+                  amount_at_block=held_cost._fmcg_held_value())
+        self._row('credit', released, state='approved',  # no longer held
+                  amount_at_block=released._fmcg_held_value())
         credit = self._money()['credit_held']
         self.assertAlmostEqual(credit['value'], 2 * 5000 + 2 * 3000)  # SO price / cost fallback
         self.assertEqual(sorted(credit['ids']), sorted((held | held_cost).ids))
@@ -75,8 +78,9 @@ class TestCockpit(FmcgCommon):
 
         short = self._delivery(self.customer_mt, self._lot(5), qty=2)    # SLA is 30 days
         fine = self._delivery(self.customer_mt, self._lot(100), qty=2)
-        self._row('shelf_life', short, state='rejected')  # any state counts
-        self._row('shelf_life', fine)
+        self._row('shelf_life', short, state='rejected',  # a rejected override still counts
+                  product_id=self.product_uht.id, amount_at_block=2 * 3000)
+        self._row('shelf_life', fine, product_id=self.product_uht.id)
         shelf = self._money()['shelf_life_avoided']
         self.assertAlmostEqual(shelf['value'], 2 * 3000)
         self.assertIn(short.id, shelf['ids'])
@@ -84,13 +88,13 @@ class TestCockpit(FmcgCommon):
 
     def test_total_and_period_filter(self):
         so = self._so()
-        self._row('margin', so)                                  # 3,000
+        self._row('margin', so, amount_at_block=3000)
         self._row('forecast', so, product_id=self.product_uht.id,
-                  measured_value=160, threshold=150)             # 30,000
+                  measured_value=160, threshold=150, amount_at_block=30000)
         picking = self._delivery(self.customer_mt, self._lot(100), qty=1)
-        self._row('overdue', picking)                            # 3,000 at cost
+        self._row('overdue', picking, amount_at_block=3000)      # 3,000 at cost
         self._row('forecast', so, old=False, product_id=self.product_uht.id,
-                  measured_value=999, threshold=0)               # created now: outside
+                  measured_value=999, threshold=0, amount_at_block=1e6)  # created now: outside
         money = self._money()
         self.assertAlmostEqual(money['total'], 3000 + 30000 + 3000)
         self.assertAlmostEqual(money['total'], sum(
@@ -160,7 +164,9 @@ class TestCockpit(FmcgCommon):
         self.assertEqual(len(data['trend']), 6)
         self.assertEqual(set(data['trend'][-1]['counts']),
                          {'margin', 'zero_cost', 'forecast', 'overdue', 'credit', 'shelf_life'})
-        self.assertEqual(data['trend'][-1]['month'], fields.Date.today().strftime('%Y-%m'))
+        Exc = self.env['fmcg.sop.exception']
+        self.assertEqual(data['trend'][-1]['month'],  # the user's month, not the UTC date
+                         Exc._cockpit_local(fields.Datetime.now()).strftime('%Y-%m'))
         self.assertRegex(data['calendar']['month'], r'^\d{4}-\d{2}$')
         self.assertIsInstance(data['can_apply_reorder'], bool)
         self.assertEqual(data['cards'][0]['display'][:2], 'Rp')
@@ -243,9 +249,135 @@ class TestCockpit(FmcgCommon):
 
     def test_margin_clamp(self):
         so = self._so(price=100000, cost=90000)  # 10% margin, above the 8% floor
+        self.assertEqual(so._fmcg_margin_gap_amount(), 0)
         self._row('margin', so)
         part = self._money()['margin_gap']
         self.assertEqual(part['value'], 0)
+
+    def _now_money(self):
+        now = fields.Datetime.now()
+        return self.env['fmcg.sop.exception']._cockpit_money(
+            now - timedelta(days=1), now + timedelta(days=1))
+
+    def test_amount_at_block_snapshot(self):
+        # the guard values the block when it fires; re-pricing afterwards does not erase it
+        so = self._so(price=100000, cost=95000)                 # gap 8,000 - 5,000
+        self._assert_blocked(so.action_confirm)
+        row = self._exceptions(so).filtered(lambda r: r.rule == 'margin')
+        self.assertAlmostEqual(row.amount_at_block, 3000)
+        so.order_line.price_unit = 98000                         # gap 7,840 - 3,000
+        self._assert_blocked(so.action_confirm)
+        row = self._exceptions(so).filtered(lambda r: r.rule == 'margin')
+        self.assertEqual(row.attempt_count, 2)
+        self.assertAlmostEqual(row.amount_at_block, 4840)       # latest attempt
+        so.order_line.price_unit = 120000                        # now above the floor
+        so.action_confirm()
+        self.assertEqual(so.state, 'sale')
+        part = self._now_money()['margin_gap']
+        self.assertIn(so.id, part['ids'])
+        self.assertAlmostEqual(part['value'] - self._value_without(part, so), 4840)
+        # an approved override is a risk the business accepted: not counted as protected
+        row.sudo().state = 'approved'
+        self.assertNotIn(so.id, self._now_money()['margin_gap']['ids'])
+
+    def _value_without(self, part, order):
+        # rows of other tests' orders created today may also be in the window
+        Exc = self.env['fmcg.sop.exception'].sudo()
+        others = Exc.search([('res_model', '=', 'sale.order'), ('res_id', 'in', part['ids']),
+                             ('res_id', '!=', order.id), ('rule', 'in', ('margin', 'zero_cost')),
+                             ('state', '!=', 'approved')])
+        return sum(Exc._cockpit_latest(others, lambda r: r.res_id).mapped('amount_at_block'))
+
+    def test_guard_amounts(self):
+        # forecast: units over 150% of the cap at cost; deliveries: value at block time
+        so = self._so(price=100000, cost=50000, qty=160)        # cap 100 -> limit 150
+        self._assert_blocked(so.action_confirm)
+        row = self._exceptions(so).filtered(lambda r: r.rule == 'forecast')
+        self.assertAlmostEqual(row.amount_at_block, 10 * 3000)
+        self._invoice(self.customer_mt, 10000, -30)
+        picking = self._delivery(self.customer_mt, self._lot(5), qty=2)  # overdue + short
+        self._assert_blocked(picking.button_validate)
+        rows = self._exceptions(picking)
+        self.assertAlmostEqual(rows.filtered(lambda r: r.rule == 'overdue').amount_at_block,
+                               2 * 3000)
+        self.assertAlmostEqual(rows.filtered(lambda r: r.rule == 'shelf_life').amount_at_block,
+                               2 * 3000)
+
+    def test_held_value_skips_cancelled_moves(self):
+        picking = self._delivery(self.customer_mt, self._lot(100), qty=2)
+        extra = self.env['stock.move'].create({
+            'name': 'extra', 'product_id': self.product_uht.id, 'product_uom_qty': 5,
+            'product_uom': self.uom_unit.id, 'picking_id': picking.id,
+            'location_id': self.stock_location.id, 'location_dest_id': self.customers.id})
+        self.assertAlmostEqual(picking._fmcg_held_value(), 7 * 3000)
+        extra._action_cancel()
+        self.assertAlmostEqual(picking._fmcg_held_value(), 2 * 3000)
+
+    def test_credit_held_live_state(self):
+        # a held delivery that later went out (or was cancelled) is no longer "held"
+        self._invoice(self.customer_mt, 10000, -30)
+        delivered = self._delivery(self.customer_mt, self._lot(100), qty=2)
+        cancelled = self._delivery(self.customer_mt, self._lot(100), qty=2)
+        still = self._delivery(self.customer_mt, self._lot(100), qty=2)
+        for picking in (delivered, cancelled, still):
+            self._assert_blocked(picking.button_validate)
+        self.env.invalidate_all()
+        ids = self._now_money()['credit_held']['ids']
+        self.assertTrue({delivered.id, cancelled.id, still.id} <= set(ids))
+        delivered.sudo().fmcg_credit_released = True  # e.g. paid; the row stays open
+        delivered.button_validate()
+        self.assertEqual(delivered.state, 'done')
+        cancelled.action_cancel()
+        ids = self._now_money()['credit_held']['ids']
+        self.assertIn(still.id, ids)
+        self.assertNotIn(delivered.id, ids)
+        self.assertNotIn(cancelled.id, ids)
+
+    def test_funnel_live_state(self):
+        # blocked for margin, re-priced, confirmed and delivered: the open row no longer
+        # stops it at "Margin cleared"; a done delivery with an open hold row is not held
+        so = self._so(price=100000, cost=95000)
+        self._assert_blocked(so.action_confirm)
+        so.order_line.price_unit = 120000
+        lot = self._lot(100)
+        so.action_confirm()
+        delivery = so.picking_ids
+        self._row('credit', delivery, old=False)  # open hold row, then released and delivered
+        delivery.sudo().fmcg_credit_released = True
+        delivery.action_assign()
+        delivery.move_line_ids.write({'lot_id': lot.id, 'quantity': 1, 'picked': True})
+        delivery.button_validate()
+        self.assertEqual(delivery.state, 'done')
+        self.assertTrue(self._exceptions(so).filtered(lambda r: r.state == 'blocked'))
+        self._backdate('sale_order', so)
+        with self._old_bounds():
+            funnel = {f['stage']: f['ids'] for f in
+                      self.env['fmcg.sop.exception'].cockpit_data('month')['funnel']}
+        for stage in ('quotations', 'margin_cleared', 'credit_cleared', 'delivered'):
+            self.assertIn(so.id, funnel[stage], stage)
+
+    def test_sales_users_can_open_lots(self):
+        # the calendar and near-expiry drill-downs open stock.lot records as the user
+        lot = self._lot(3)
+        data = self.env['fmcg.sop.exception'].with_user(self.salesman).cockpit_data('month')
+        ids = set(data['money']['wc_at_risk']['near_expiry']['ids'])
+        for day in data['calendar']['days'].values():
+            ids.update(day['expiries'])
+        self.assertIn(lot.id, ids)
+        for user in (self.salesman, self.sale_manager, self.accountant):
+            names = self.env['stock.lot'].with_user(user).browse(sorted(ids)).read(['name'])
+            self.assertEqual(len(names), len(ids))
+
+    def test_entry_points_need_a_cockpit_group(self):
+        plain = self._create_user('fmcg_plain_user', [])
+        with self.assertRaises(AccessError):
+            self.env['fmcg.sop.exception'].with_user(plain).cockpit_data('month')
+        with self.assertRaises(AccessError):
+            self.env['fmcg.sop.copilot'].with_user(plain).ask("piutang overdue")
+        with self.assertRaises(AccessError):
+            self.env['fmcg.sop.copilot'].with_user(plain).quick_asks()
+        for user in (self.salesman, self.stock_user, self.accountant):
+            self.assertTrue(self.env['fmcg.sop.exception'].with_user(user).cockpit_data('month'))
 
     def test_period_edges(self):
         Exc = self.env['fmcg.sop.exception']
@@ -278,7 +410,10 @@ class TestCockpit(FmcgCommon):
         # 18:30 UTC on the 15th is 01:30 on the 16th in Jakarta (UTC+7)
         jakarta = self._create_user('fmcg_jakarta', ['sales_team.group_sale_salesman'])
         jakarta.tz = 'Asia/Jakarta'
-        today = fields.Date.today()
+        # the cockpit month is Jakarta's: on the last evening of a month (UTC) it is already
+        # the next month there
+        today = self.env['fmcg.sop.exception'].with_user(jakarta)._cockpit_local(
+            fields.Datetime.now())
         receipt = self.env['stock.picking'].create({
             'picking_type_id': self.env.ref('stock.picking_type_in').id,
             'location_id': self.suppliers.id, 'location_dest_id': self.stock_location.id,

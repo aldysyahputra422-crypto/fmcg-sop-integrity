@@ -50,6 +50,10 @@ class FmcgSopException(models.Model):
     product_id = fields.Many2one('product.product', string="Product")
     measured_value = fields.Float(digits=(16, 4))
     threshold = fields.Float(digits=(16, 4))
+    amount_at_block = fields.Float(
+        string="Amount at Block", readonly=True,
+        help="Rupiah the block protected, valued by the guard at the moment of the (latest) "
+             "blocked attempt. Summed by the cockpit's Rupiah protected.")
     message = fields.Text()
     state = fields.Selection([
         ('blocked', "Blocked"),
@@ -85,30 +89,46 @@ class FmcgSopException(models.Model):
         """Write register rows on a fresh cursor so they survive the UserError rollback."""
         try:
             with self.env.registry.cursor() as cr:
-                Exc = self.env(cr=cr, su=True)['fmcg.sop.exception']
-                for f in failures:
-                    row = Exc.search([
-                        ('res_model', '=', record._name), ('res_id', '=', record.id),
-                        ('rule', '=', f['rule']), ('product_id', '=', f['product_id']),
-                        ('state', 'in', OPEN_STATES)], limit=1)
-                    if row:
-                        row.write({
-                            'attempt_count': row.attempt_count + 1,
-                            'last_attempt': fields.Datetime.now(),
-                            'message': f['message'],
-                            'measured_value': f['measured_value'],
-                        })
-                    else:
-                        Exc.create({
-                            **f,
-                            'res_model': record._name,
-                            'res_id': record.id,
-                            'last_attempt': fields.Datetime.now(),
-                            'company_id': record.company_id.id,
-                        })
+                self.env(cr=cr, su=True)['fmcg.sop.exception']._fmcg_write_failures(
+                    record, failures)
         except Exception:
             # the block itself must still reach the user, even if the register row is lost
             _logger.exception("S&OP exception could not be logged for %s,%s", record._name, record.id)
+
+    @api.model
+    def _fmcg_write_failures(self, record, failures):
+        """Create or update one register row per failure, in this environment's transaction."""
+        Exc = self.sudo()
+        # one row per rule and product: lines of one attempt that share it add up
+        amounts = {}
+        for f in failures:
+            key = (f['rule'], f['product_id'])
+            amounts[key] = amounts.get(key, 0.0) + f.get('amount', 0.0)
+        for f in failures:
+            f = dict(f)
+            f.pop('amount', None)
+            amount = amounts[(f['rule'], f['product_id'])]
+            row = Exc.search([
+                ('res_model', '=', record._name), ('res_id', '=', record.id),
+                ('rule', '=', f['rule']), ('product_id', '=', f['product_id']),
+                ('state', 'in', OPEN_STATES)], limit=1)
+            if row:
+                row.write({
+                    'attempt_count': row.attempt_count + 1,
+                    'last_attempt': fields.Datetime.now(),
+                    'message': f['message'],
+                    'measured_value': f['measured_value'],
+                    'amount_at_block': amount,
+                })
+            else:
+                Exc.create({
+                    **f,
+                    'amount_at_block': amount,
+                    'res_model': record._name,
+                    'res_id': record.id,
+                    'last_attempt': fields.Datetime.now(),
+                    'company_id': record.company_id.id,
+                })
 
     @api.model
     def _log_and_raise(self, record, failures):

@@ -48,8 +48,17 @@ class StockPicking(models.Model):
         failures += self._fmcg_shelf_life_failures(customer)
         return failures
 
+    def _fmcg_held_value(self):
+        """Value of the delivery at the sales-order price (cost without an order line);
+        cancelled moves are not part of it."""
+        self.ensure_one()
+        return sum(
+            move.product_uom_qty * (move.sale_line_id.price_unit or move.product_id.standard_price)
+            for move in self.sudo().move_ids.filtered(lambda m: m.state != 'cancel'))
+
     def _fmcg_credit_failures(self, customer):
         failures = []
+        held_value = self._fmcg_held_value()
         today = fields.Date.context_today(self)
         overdue = customer._fmcg_overdue_invoices()
         if overdue:
@@ -57,6 +66,7 @@ class StockPicking(models.Model):
             failures.append({
                 'rule': 'overdue', 'partner_id': customer.id, 'product_id': False,
                 'measured_value': days, 'threshold': customer.fmcg_max_overdue_days,
+                'amount': held_value,
                 'message': _(
                     "%(picking)s: customer %(partner)s has overdue invoices "
                     "(oldest %(days)s days past due, limit %(limit)s)",
@@ -69,6 +79,7 @@ class StockPicking(models.Model):
             failures.append({
                 'rule': 'credit', 'partner_id': customer.id, 'product_id': False,
                 'measured_value': customer.credit, 'threshold': customer.credit_limit,
+                'amount': held_value,
                 'message': _(
                     "%(picking)s: receivable %(credit)s exceeds credit limit %(limit)s",
                     picking=self.name, credit="{:,.2f}".format(customer.credit),
@@ -93,6 +104,7 @@ class StockPicking(models.Model):
                 'rule': 'shelf_life', 'partner_id': customer.id or False,
                 'product_id': line.product_id.id,
                 'measured_value': remaining, 'threshold': required,
+                'amount': line.quantity * line.product_id.sudo().standard_price,
                 'message': _(
                     "%(picking)s: lot %(lot)s of %(product)s has %(days)s days shelf life "
                     "left, customer requires %(required)s",
