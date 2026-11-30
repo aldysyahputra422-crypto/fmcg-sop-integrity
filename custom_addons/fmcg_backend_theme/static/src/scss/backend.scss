@@ -331,12 +331,18 @@ $fmcg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
         padding: 0 16px 16px;
     }
 
-    .o_pivot_view > .o_content .o_pivot,
     .o_graph_view .o_graph_renderer,
     .o_calendar_view .o_calendar_container,
     .o_activity_view table {
         @include fmcg-surface;
         overflow: hidden;
+    }
+
+    // A pivot table can be wider than the screen: the card scrolls sideways
+    // instead of clipping the right-hand columns (overflow: hidden cut them off).
+    .o_pivot_view > .o_content .o_pivot {
+        @include fmcg-surface;
+        overflow: auto;
     }
 
     .o_graph_view .o_graph_renderer,

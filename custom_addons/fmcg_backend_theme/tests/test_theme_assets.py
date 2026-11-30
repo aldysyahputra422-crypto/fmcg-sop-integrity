@@ -28,3 +28,17 @@ class TestThemeAssets(TransactionCase):
             '.o_web_client .o-mail-Discuss .o-mail-Composer .o-mail-Composer-coreMain > .o-mail-Composer-bg',
         ):
             self.assertIn(needle, css, "theme selector %r missing from web.assets_backend" % needle)
+
+    def test_pivot_card_scrolls_instead_of_clipping(self):
+        """Regression: the rounded pivot card used overflow: hidden, which cut off the
+        right-hand columns of wide pivot tables with no way to scroll to them."""
+        bundle = self.env['ir.qweb']._get_asset_bundle('web.assets_backend', css=True, js=False)
+        css = bundle.preprocess_css().replace('\n', ' ')
+        import re
+        rules = re.findall(r'([^{}]*\.o_pivot_view > \.o_content \.o_pivot\s*)\{([^}]*)\}', css)
+        self.assertTrue(rules, "theme pivot rule missing")
+        theme = [(sel, body) for sel, body in rules if '.o_web_client' in sel]
+        for selector, body in theme:
+            self.assertNotIn('overflow: hidden', body, selector)
+        self.assertTrue(any('overflow: auto' in body for _sel, body in theme),
+                        "the theme's pivot card must scroll (overflow: auto)")
