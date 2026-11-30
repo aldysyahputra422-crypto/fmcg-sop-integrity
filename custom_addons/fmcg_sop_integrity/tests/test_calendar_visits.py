@@ -84,9 +84,11 @@ class TestCalendarVisits(FmcgCommon):
         got_m = Event.search(safe_eval(self.env.ref('fmcg_sop_integrity.action_fmcg_sop_meetings').domain))
         got_v = Event.search(safe_eval(self.env.ref('fmcg_sop_integrity.action_fmcg_distributor_visits').domain))
         self.assertIn(e_m, got_m)
-        self.assertNotIn(e_v | e_n, got_m)
+        self.assertNotIn(e_v, got_m)
+        self.assertNotIn(e_n, got_m)
         self.assertIn(e_v, got_v)
-        self.assertNotIn(e_m | e_n, got_v)
+        self.assertNotIn(e_m, got_v)
+        self.assertNotIn(e_n, got_v)
 
     def test_finance_user_menus(self):
         finance = self._create_user('fmcg_finance_only', ['account.group_account_invoice'])
@@ -115,3 +117,8 @@ class TestCalendarVisits(FmcgCommon):
         self.assertEqual(len(events), 6)
         self.assertEqual(events[0].start.weekday(), 0)
         self.assertEqual(events[0].start.hour, 3)
+
+    def test_visit_button_keyed_on_commercial_partner(self):
+        self.customer_mt.customer_rank = 1
+        self.assertEqual(self.customer_mt_branch.fmcg_commercial_customer_rank, 1)
+        self.assertEqual(self.vendor.fmcg_commercial_customer_rank, 0)

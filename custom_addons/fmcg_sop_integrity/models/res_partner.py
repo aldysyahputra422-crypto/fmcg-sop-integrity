@@ -9,6 +9,8 @@ class ResPartner(models.Model):
 
     fmcg_max_overdue_days = fields.Integer(string="Max Overdue Days", default=14)
     fmcg_min_shelf_life_days = fields.Integer(string="Min Shelf Life (days)", default=30)
+    fmcg_commercial_customer_rank = fields.Integer(
+        related='commercial_partner_id.customer_rank', string="Commercial Customer Rank")
     fmcg_overdue_amount = fields.Float(
         string="Overdue Amount", compute='_compute_fmcg_overdue_amount',
         search='_search_fmcg_overdue_amount',
@@ -57,7 +59,7 @@ class ResPartner(models.Model):
     def action_fmcg_schedule_visit(self):
         """Open a prefilled calendar event form for a distributor visit."""
         self.ensure_one()
-        partner = self.commercial_partner_id or self
+        partner = self.commercial_partner_id
         visit_type = self.env.ref('fmcg_sop_integrity.event_type_distributor_visit')
         return {
             'type': 'ir.actions.act_window',
