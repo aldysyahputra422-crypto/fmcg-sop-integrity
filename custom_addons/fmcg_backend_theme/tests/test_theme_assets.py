@@ -13,3 +13,18 @@ class TestThemeAssets(TransactionCase):
         self.assertTrue('#18181b' in css, "navbar colour #18181b not in compiled CSS")
         # The cockpit keeps its own stylesheet.
         self.assertTrue('o_fmcg_cockpit' in css, "cockpit stylesheet missing")
+
+    def test_backend_bundle_styles_dashboards_and_discuss(self):
+        bundle = self.env['ir.qweb']._get_asset_bundle('web.assets_backend', css=True, js=False)
+        css = bundle.preprocess_css()
+        self.assertFalse(bundle.css_errors, "SCSS errors: %s" % bundle.css_errors)
+        # Selector pairs only the theme produces (Odoo never prefixes these
+        # app classes with .o_web_client .o_action_manager).
+        for needle in (
+            '.o_web_client .o_action_manager .o_spreadsheet_dashboard_action',
+            '.o_spreadsheet_dashboard_search_panel .o_search_panel_category_value.active',
+            '.o_web_client .o_action_manager .o-mail-Discuss:not(.flex-column)',
+            '.o_web_client .o-mail-DiscussSidebar .o-mail-DiscussSidebar-item.o-active',
+            '.o_web_client .o-mail-Discuss .o-mail-Composer .o-mail-Composer-coreMain > .o-mail-Composer-bg',
+        ):
+            self.assertIn(needle, css, "theme selector %r missing from web.assets_backend" % needle)
