@@ -10,6 +10,7 @@ from .sop_exception import OPEN_STATES
 REPORT_NAME = 'fmcg_sop_integrity.report_sop_executive'
 CSV_HEADER = ('Reference', 'Rule', 'Document', 'Partner', 'Product', 'Amount at block',
               'State', 'Created', 'Requested by', 'Decided by')
+CSV_DANGEROUS = ('=', '+', '-', '@', '\t', '\r')
 TOP_ROWS = 10
 TOP_VENDORS = 5
 
@@ -26,6 +27,12 @@ class FmcgSopException(models.Model):
             [('fmcg_delivery_count', '>', 0)]).sorted(
             lambda s: (-s.fmcg_actual_lead_time, -s.fmcg_lead_time_variance, s.id))
         return sellers[:TOP_VENDORS]
+
+    @api.model
+    def _csv_safe(self, value):
+        """Neutralise spreadsheet formulas: text starting with = + - @ TAB CR gets a quote."""
+        value = value or ''
+        return "'" + value if value.startswith(CSV_DANGEROUS) else value
 
     @api.model
     def _cockpit_document_name(self, row):
@@ -71,20 +78,26 @@ class FmcgSopException(models.Model):
         writer = csv.writer(out, lineterminator='\r\n')
         writer.writerow(CSV_HEADER)
         for row in self._cockpit_register_rows(bounds):
+            safe = self._csv_safe
             writer.writerow([
-                row.name or '',
-                self._cockpit_selection_label(row, 'rule'),
-                self._cockpit_document_name(row),
-                row.partner_id.name or '',
-                row.product_id.display_name or '',
+                safe(row.name),
+                safe(self._cockpit_selection_label(row, 'rule')),
+                safe(self._cockpit_document_name(row)),
+                safe(row.partner_id.name),
+                safe(row.product_id.display_name),
                 '%.2f' % row.amount_at_block,
-                self._cockpit_selection_label(row, 'state'),
+                safe(self._cockpit_selection_label(row, 'state')),
                 self._cockpit_local(row.create_date).strftime('%Y-%m-%d %H:%M'),
-                row.requested_by.name or '',
-                row.approved_by.name or '',
+                safe(row.requested_by.name),
+                safe(row.approved_by.name),
             ])
         month = self._cockpit_local(bounds['to'] - timedelta(seconds=1)).strftime('%Y-%m')
-        attachment = self.env['ir.attachment'].sudo().create({
+        Attachment = self.env['ir.attachment'].sudo()
+        Attachment.search([
+            ('res_model', '=', 'fmcg.sop.exception'), ('res_id', '=', 0),
+            ('create_uid', '=', self.env.uid), ('name', '=like', 'sop-register-%.csv'),
+        ]).unlink()
+        attachment = Attachment.create({
             'name': 'sop-register-%s.csv' % month,
             'datas': base64.b64encode(out.getvalue().encode('utf-8-sig')),
             'mimetype': 'text/csv',
@@ -104,6 +117,7 @@ class ReportSopExecutive(models.AbstractModel):
     def _get_report_values(self, docids, data=None):
         data = data or {}
         Exc = self.env['fmcg.sop.exception']
+        Exc._cockpit_check_user()
         period = data.get('period', 'month')
         cockpit = Exc.cockpit_data(period)  # gated by _cockpit_check_user
         bounds = Exc._cockpit_bounds(period)

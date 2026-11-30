@@ -122,3 +122,29 @@ class TestReports(FmcgCommon):
             Exc.action_cockpit_csv('month')
         with self.assertRaises(AccessError):
             self._html(self.plain)
+
+    def test_csv_formula_injection(self):
+        evil = self.env['res.partner'].create({'name': '=HYPERLINK("http://x","y")'})
+        product = self.env['product.product'].create({'name': '+cmd', 'type': 'consu'})
+        self._row(self._so(evil), partner=evil, amount=-500, product_id=product.id)
+        _att, rows = self._csv_rows(self.salesman)
+        row = next(r for r in rows[1:] if r[3].startswith("'="))
+        self.assertEqual(row[3], '\'=HYPERLINK("http://x","y")')
+        self.assertEqual(row[4], "'+cmd")
+        self.assertEqual(row[5], '-500.00')
+
+    def test_csv_single_attachment_per_user(self):
+        domain = [('res_model', '=', 'fmcg.sop.exception'), ('res_id', '=', 0),
+                  ('name', '=like', 'sop-register-%.csv')]
+        Att = self.env['ir.attachment'].sudo()
+        self._csv_rows(self.sale_manager)
+        self._csv_rows(self.salesman)
+        self._csv_rows(self.salesman)
+        self.assertEqual(Att.search_count(domain + [('create_uid', '=', self.salesman.id)]), 1)
+        self.assertEqual(Att.search_count(domain + [('create_uid', '=', self.sale_manager.id)]), 1)
+
+    def test_csv_attachment_private(self):
+        att, _rows = self._csv_rows(self.salesman)
+        other = self.env['ir.attachment'].with_user(self.sale_manager).browse(att.id)
+        with self.assertRaises(AccessError):
+            other.datas
