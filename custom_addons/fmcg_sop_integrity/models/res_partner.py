@@ -53,3 +53,23 @@ class ResPartner(models.Model):
             if inv.invoice_date_due < today - timedelta(days=commercial.fmcg_max_overdue_days):
                 ids.add(commercial.id)
         return [('id', 'in', list(ids))]
+
+    def action_fmcg_schedule_visit(self):
+        """Open a prefilled calendar event form for a distributor visit."""
+        self.ensure_one()
+        visit_type = self.env.ref('fmcg_sop_integrity.event_type_distributor_visit')
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env._("Kunjungan Distributor"),
+            'res_model': 'calendar.event',
+            'view_mode': 'form',
+            'views': [(False, 'form')],
+            'target': 'current',
+            'context': {
+                'default_categ_ids': [(6, 0, [visit_type.id])],
+                'default_partner_ids': [(6, 0, [self.id, self.env.user.partner_id.id])],
+                'default_name': "Kunjungan: %s" % self.name,
+                'default_user_id': self.env.uid,
+                'default_duration': 1.0,
+            },
+        }

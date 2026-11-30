@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="event_type_sop_meeting" model="calendar.event.type">
+        <field name="name">S&amp;OP Review</field>
+    </record>
+    <record id="event_type_distributor_visit" model="calendar.event.type">
+        <field name="name">Kunjungan Distributor</field>
+    </record>
+</odoo>

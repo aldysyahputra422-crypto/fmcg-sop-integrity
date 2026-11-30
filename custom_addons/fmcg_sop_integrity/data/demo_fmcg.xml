@@ -297,6 +297,78 @@
         <value eval="[ref('demo_delivery_near_expiry'), ref('demo_delivery_overdue')]"/>
     </function>
 
+    <!-- ============ S&OP calendar: monthly review, distributor visits, personal To-Dos ============ -->
+    <record id="demo_event_sop_review" model="calendar.event">
+        <field name="name">S&amp;OP Review Meeting</field>
+        <field name="user_id" ref="demo_user_sales_manager"/>
+        <field name="categ_ids" eval="[Command.set([ref('event_type_sop_meeting')])]"/>
+        <field name="partner_ids" model="res.partner"
+               search="[('user_ids.login', 'in', ['sales.demo', 'salesmgr.demo', 'finance.demo'])]"/>
+        <field name="start" eval="(DateTime.today() + relativedelta(months=1, day=1, weekday=0, hour=3, minute=0, second=0, microsecond=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stop" eval="((DateTime.today() + relativedelta(months=1, day=1, weekday=0, hour=3, minute=0, second=0, microsecond=0)) + timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">2.0</field>
+        <field name="event_tz">Asia/Jakarta</field>
+        <field name="recurrency" eval="True"/>
+        <field name="rrule_type">monthly</field>
+        <field name="month_by">day</field>
+        <field name="weekday">MON</field>
+        <field name="byday">1</field>
+        <field name="end_type">count</field>
+        <field name="count">6</field>
+    </record>
+    <record id="demo_event_visit_grosir" model="calendar.event">
+        <field name="name">Kunjungan: UD Grosir Arjuna Malang</field>
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="categ_ids" eval="[Command.set([ref('event_type_distributor_visit')])]"/>
+        <field name="partner_ids" model="res.partner"
+               search="['|', ('user_ids.login', '=', 'sales.demo'), ('id', '=', ref('demo_customer_grosir'))]"/>
+        <field name="start" eval="(DateTime.today() + relativedelta(days=2, hour=2, minute=0, second=0, microsecond=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stop" eval="((DateTime.today() + relativedelta(days=2, hour=2, minute=0, second=0, microsecond=0)) + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">1.0</field>
+    </record>
+    <record id="demo_event_visit_minimarket" model="calendar.event">
+        <field name="name">Kunjungan: PT Minimarket Nusantara Surabaya</field>
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="categ_ids" eval="[Command.set([ref('event_type_distributor_visit')])]"/>
+        <field name="partner_ids" model="res.partner"
+               search="['|', ('user_ids.login', '=', 'sales.demo'), ('id', '=', ref('demo_customer_minimarket'))]"/>
+        <field name="start" eval="(DateTime.today() + relativedelta(days=4, hour=2, minute=0, second=0, microsecond=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stop" eval="((DateTime.today() + relativedelta(days=4, hour=2, minute=0, second=0, microsecond=0)) + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">1.0</field>
+    </record>
+    <record id="demo_event_visit_sumber_rejeki" model="calendar.event">
+        <field name="name">Kunjungan: Toko Sumber Rejeki Kediri</field>
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="categ_ids" eval="[Command.set([ref('event_type_distributor_visit')])]"/>
+        <field name="partner_ids" model="res.partner"
+               search="['|', ('user_ids.login', '=', 'sales.demo'), ('id', '=', ref('demo_customer_sumber_rejeki'))]"/>
+        <field name="start" eval="(DateTime.today() + relativedelta(days=7, hour=2, minute=0, second=0, microsecond=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stop" eval="((DateTime.today() + relativedelta(days=7, hour=2, minute=0, second=0, microsecond=0)) + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">1.0</field>
+    </record>
+    <record id="demo_event_visit_grosir2" model="calendar.event">
+        <field name="name">Kunjungan: UD Grosir Arjuna Malang (follow-up)</field>
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="categ_ids" eval="[Command.set([ref('event_type_distributor_visit')])]"/>
+        <field name="partner_ids" model="res.partner"
+               search="['|', ('user_ids.login', '=', 'sales.demo'), ('id', '=', ref('demo_customer_grosir'))]"/>
+        <field name="start" eval="(DateTime.today() + relativedelta(days=12, hour=2, minute=0, second=0, microsecond=0)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stop" eval="((DateTime.today() + relativedelta(days=12, hour=2, minute=0, second=0, microsecond=0)) + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="duration">1.0</field>
+    </record>
+    <record id="demo_todo_forecast" model="project.task">
+        <field name="name">Review forecast cap Q1</field>
+        <field name="user_ids" eval="[Command.set([ref('demo_user_sales_manager')])]"/>
+    </record>
+    <record id="demo_todo_yog" model="project.task">
+        <field name="name">Cek batch YOG-NEAR dengan tim gudang</field>
+        <field name="user_ids" eval="[Command.set([ref('demo_user_sales_manager')])]"/>
+    </record>
+    <record id="demo_todo_sop" model="project.task">
+        <field name="name">Siapkan bahan S&amp;OP Review</field>
+        <field name="user_ids" eval="[Command.set([ref('demo_user_sales_manager')])]"/>
+    </record>
+
     <!-- ============ Demo history: weekly deliveries, receipts, expiry, override request ============ -->
     <function model="fmcg.sop.exception" name="_demo_generate_history"/>
 </odoo>
