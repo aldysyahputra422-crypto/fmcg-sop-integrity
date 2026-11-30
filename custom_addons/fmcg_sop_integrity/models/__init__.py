@@ -5,4 +5,5 @@ from . import sop_exception
 from . import sop_cockpit
 from . import product_supplierinfo
 from . import stock_picking
+from . import sop_playbook
 from . import sop_copilot

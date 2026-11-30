@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+        <record id="playbook_margin" model="fmcg.playbook.article">
+            <field name="name">Aturan margin minimum 8%</field>
+            <field name="category">rule</field>
+            <field name="rule">margin</field>
+            <field name="sequence">10</field>
+            <field name="body" type="html"><h3>Tujuan</h3><p>Mencegah penjualan di bawah margin minimum.</p><h3>Aturan</h3><ul><li>Pesanan penjualan dikonfirmasi hanya jika margin ≥ <b>8%</b> dari nilai sebelum pajak.</li><li>Di bawah 8%, konfirmasi diblokir dan baris tercatat di Exception Register (aturan <i>Margin</i>).</li><li>Selisih Rupiah di bawah batas 8% dicatat sebagai <i>amount at block</i>.</li></ul><h3>Langkah</h3><ol><li>Cek harga jual dan biaya produk.</li><li>Naikkan harga atau kurangi diskon.</li><li>Jika tetap perlu, ajukan override ke Sales Manager.</li></ol></field>
+        </record>
+        <record id="playbook_zero_cost" model="fmcg.playbook.article">
+            <field name="name">Aturan biaya produk nol</field>
+            <field name="category">rule</field>
+            <field name="rule">zero_cost</field>
+            <field name="sequence">20</field>
+            <field name="body" type="html"><h3>Tujuan</h3><p>Margin tidak bisa dinilai jika biaya produk kosong.</p><h3>Aturan</h3><ul><li>Pesanan diblokir jika ada baris produk fisik tanpa biaya (cost = 0).</li><li>Aturan tercatat sebagai <i>Zero Cost</i> di register.</li></ul><h3>Langkah</h3><ol><li>Minta tim pembelian atau keuangan mengisi biaya (standard price) produk.</li><li>Buka pesanan, perbarui biaya pada baris, lalu konfirmasi ulang.</li><li>Override hanya lewat persetujuan Sales Manager.</li></ol></field>
+        </record>
+        <record id="playbook_forecast" model="fmcg.playbook.article">
+            <field name="name">Aturan batas forecast 150%</field>
+            <field name="category">rule</field>
+            <field name="rule">forecast</field>
+            <field name="sequence">30</field>
+            <field name="body" type="html"><h3>Tujuan</h3><p>Menjaga pesanan pelanggan tetap sejalan dengan rencana permintaan.</p><h3>Aturan</h3><ul><li>Setiap produk punya batas forecast bulanan (<i>Forecast Cap</i>).</li><li>Total kuantitas pelanggan pada bulan kalender berjalan (pesanan terkonfirmasi + pesanan ini) tidak boleh melebihi <b>150%</b> batas tersebut.</li><li>Kelebihan dinilai dengan biaya produk dan masuk ke angka Rupiah terlindungi.</li></ul><h3>Langkah</h3><p>Kurangi kuantitas, jadwalkan sebagian ke bulan depan, atau ajukan override ke Sales Manager.</p></field>
+        </record>
+        <record id="playbook_overdue" model="fmcg.playbook.article">
+            <field name="name">Penahanan pengiriman: piutang jatuh tempo</field>
+            <field name="category">rule</field>
+            <field name="rule">overdue</field>
+            <field name="sequence">40</field>
+            <field name="body" type="html"><h3>Tujuan</h3><p>Tidak mengirim barang ke pelanggan yang menunggak.</p><h3>Aturan</h3><ul><li>Pengiriman ke pelanggan ditahan jika ada faktur yang lewat jatuh tempo lebih dari batas pelanggan (default <b>14 hari</b>).</li><li>Batas bisa diatur per pelanggan di field <i>Max Overdue Days</i>.</li></ul><h3>Langkah</h3><ol><li>Tagih pelanggan atau catat pembayaran.</li><li>Jika pengiriman mendesak, ajukan override ke Account Manager.</li></ol></field>
+        </record>
+        <record id="playbook_credit" model="fmcg.playbook.article">
+            <field name="name">Penahanan pengiriman: limit kredit</field>
+            <field name="category">rule</field>
+            <field name="rule">credit</field>
+            <field name="sequence">50</field>
+            <field name="body" type="html"><h3>Tujuan</h3><p>Menjaga eksposur piutang tetap dalam limit.</p><h3>Aturan</h3><ul><li>Berlaku bagi pelanggan yang limit kreditnya diaktifkan.</li><li>Pengiriman ditahan jika piutang pelanggan melebihi <i>Credit Limit</i>.</li><li>Tercatat sebagai <i>Credit Limit</i> di register.</li></ul><h3>Langkah</h3><ol><li>Minta pembayaran atau naikkan limit lewat persetujuan manajemen.</li><li>Atau ajukan override ke Account Manager.</li></ol></field>
+        </record>
+        <record id="playbook_shelf_life" model="fmcg.playbook.article">
+            <field name="name">Aturan umur simpan minimum pelanggan</field>
+            <field name="category">rule</field>
+            <field name="rule">shelf_life</field>
+            <field name="sequence">60</field>
+            <field name="body" type="html"><h3>Tujuan</h3><p>Pelanggan Modern Trade menolak barang yang terlalu dekat kedaluwarsa.</p><h3>Aturan</h3><ul><li>Sisa umur simpan batch pada pengiriman harus ≥ minimum pelanggan (default <b>30 hari</b>; field <i>Min Shelf Life</i>).</li><li>Batch tanpa tanggal kedaluwarsa dihitung 0 hari.</li><li>Aturan ini <b>tidak dapat di-override</b>.</li></ul><h3>Langkah</h3><p>Ganti dengan batch yang lebih segar. Batch pendek dialihkan ke pelanggan General Trade yang sesuai.</p></field>
+        </record>
+        <record id="playbook_override_sop" model="fmcg.playbook.article">
+            <field name="name">SOP persetujuan override &amp; pemisahan tugas</field>
+            <field name="category">sop</field>
+            <field name="sequence">70</field>
+            <field name="body" type="html"><h3>Alur</h3><ol><li>Pemblokiran tercatat di Exception Register.</li><li>Pengguna menekan <i>Request Override</i>; To-Do dibuat untuk penyetuju.</li><li>Penyetuju menyetujui atau menolak.</li></ol><h3>Penyetuju per aturan</h3><ul><li>Margin, Zero Cost, Forecast: <b>Sales Manager</b>.</li><li>Overdue, Credit Limit: <b>Account Manager</b>.</li><li>Shelf Life: tidak ada, tidak bisa di-override.</li></ul><h3>Pemisahan tugas</h3><ul><li>Peminta tidak boleh menyetujui permintaannya sendiri.</li><li>Pengguna yang tindakannya diblokir juga tidak boleh menyetujui.</li></ul></field>
+        </record>
+        <record id="playbook_fefo" model="fmcg.playbook.article">
+            <field name="name">FEFO &amp; umur simpan Modern Trade</field>
+            <field name="category">policy</field>
+            <field name="sequence">80</field>
+            <field name="body" type="html"><h3>FEFO</h3><p><i>First Expired, First Out</i>: batch dengan tanggal kedaluwarsa terdekat dikeluarkan lebih dulu.</p><h3>Pedoman gudang</h3><ul><li>Pilih batch menurut FEFO untuk pelanggan General Trade.</li><li>Untuk Modern Trade, pastikan sisa umur simpan ≥ <b>30 hari</b> (atau minimum pelanggan).</li><li>Batch yang tidak memenuhi dialihkan, bukan dikirim dan di-override.</li></ul><h3>Pemantauan</h3><p>Gunakan menu <i>Shelf-Life Watch</i> dan tanya Copilot: "Batch mana yang hampir expired?"</p></field>
+        </record>
+</odoo>

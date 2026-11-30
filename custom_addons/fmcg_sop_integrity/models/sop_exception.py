@@ -25,6 +25,16 @@ RULE_GROUPS = {
 }
 
 
+RULE_SELECTION = [
+    ('margin', "Margin"),
+    ('zero_cost', "Zero Cost"),
+    ('forecast', "Forecast Cap"),
+    ('overdue', "Overdue Invoices"),
+    ('credit', "Credit Limit"),
+    ('shelf_life', "Shelf Life"),
+]
+
+
 class FmcgSopException(models.Model):
     _name = 'fmcg.sop.exception'
     _description = 'S&OP Exception Register'
@@ -33,14 +43,7 @@ class FmcgSopException(models.Model):
     _order = 'id desc'
 
     name = fields.Char(string="Reference", readonly=True, copy=False, default='New')
-    rule = fields.Selection([
-        ('margin', "Margin"),
-        ('zero_cost', "Zero Cost"),
-        ('forecast', "Forecast Cap"),
-        ('overdue', "Overdue Invoices"),
-        ('credit', "Credit Limit"),
-        ('shelf_life', "Shelf Life"),
-    ], required=True, index=True)
+    rule = fields.Selection(RULE_SELECTION, required=True, index=True)
     res_model = fields.Char(index=True)
     res_id = fields.Integer(index=True)
     document_ref = fields.Reference(
@@ -283,3 +286,24 @@ class FmcgSopException(models.Model):
     def action_reject(self):
         self._decide('rejected')
         return True
+
+    playbook_count = fields.Integer(compute='_compute_playbook_count')
+
+    @api.depends('rule')
+    def _compute_playbook_count(self):
+        Article = self.env['fmcg.playbook.article']
+        counts = {}
+        if Article.has_access('read'):
+            counts = dict(Article.sudo()._read_group(
+                [('rule', 'in', self.mapped('rule'))], ['rule'], ['__count']))
+        for rec in self:
+            rec.playbook_count = counts.get(rec.rule, 0)
+
+    def action_open_playbook(self):
+        self.ensure_one()
+        articles = self.env['fmcg.playbook.article'].search([('rule', '=', self.rule)])
+        action = {'type': 'ir.actions.act_window', 'name': _("S&OP Playbook"),
+                  'res_model': 'fmcg.playbook.article'}
+        if len(articles) == 1:
+            return {**action, 'view_mode': 'form', 'res_id': articles.id}
+        return {**action, 'view_mode': 'list,form', 'domain': [('rule', '=', self.rule)]}

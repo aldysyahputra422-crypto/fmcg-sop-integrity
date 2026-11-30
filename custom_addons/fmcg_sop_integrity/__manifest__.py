@@ -17,6 +17,7 @@
         'views/native_views.xml',
         'views/cockpit_action.xml',
         'views/calendar_views.xml',
+        'views/playbook_views.xml',
         'views/menu.xml',
     ],
     'assets': {
@@ -26,6 +27,7 @@
     },
     'demo': [
         'data/demo_fmcg.xml',
+        'data/demo_playbook.xml',
     ],
     'installable': True,
     'application': False,

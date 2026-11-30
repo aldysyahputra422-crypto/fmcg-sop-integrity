@@ -3,3 +3,8 @@ access_fmcg_sop_exception_user,fmcg.sop.exception user,model_fmcg_sop_exception,
 access_fmcg_sop_exception_system,fmcg.sop.exception system,model_fmcg_sop_exception,base.group_system,1,1,1,1
 access_stock_lot_fmcg_sales,stock.lot fmcg sales,stock.model_stock_lot,sales_team.group_sale_salesman,1,0,0,0
 access_stock_lot_fmcg_account,stock.lot fmcg account,stock.model_stock_lot,account.group_account_invoice,1,0,0,0
+access_fmcg_playbook_sales,fmcg.playbook.article sales,model_fmcg_playbook_article,sales_team.group_sale_salesman,1,0,0,0
+access_fmcg_playbook_stock,fmcg.playbook.article stock,model_fmcg_playbook_article,stock.group_stock_user,1,0,0,0
+access_fmcg_playbook_invoice,fmcg.playbook.article invoice,model_fmcg_playbook_article,account.group_account_invoice,1,0,0,0
+access_fmcg_playbook_sale_manager,fmcg.playbook.article sale manager,model_fmcg_playbook_article,sales_team.group_sale_manager,1,1,1,1
+access_fmcg_playbook_account_manager,fmcg.playbook.article account manager,model_fmcg_playbook_article,account.group_account_manager,1,1,1,1

@@ -14,6 +14,7 @@ ACTIONS = [
     'fmcg_sop_integrity.action_fmcg_overdue_holds',
     'fmcg_sop_integrity.action_fmcg_shelf_life_watch',
     'fmcg_sop_integrity.action_fmcg_lead_time',
+    'fmcg_sop_integrity.action_fmcg_playbook',
 ]
 
 
@@ -42,7 +43,7 @@ class TestViews(FmcgCommon):
         self._check_action(self.env(user=self.salesman), ACTIONS[2])
         root = self.env.ref('fmcg_sop_integrity.menu_fmcg_sop_root')
         self.assertEqual(root.name, "FMCG S&OP Control")
-        self.assertEqual(len(root.child_id), 7)  # Cockpit + 5 lists + S&OP Calendar
+        self.assertEqual(len(root.child_id), 8)  # Cockpit + 5 lists + S&OP Calendar + Playbook
 
     def test_new_partner_form_opens_and_saves(self):
         self.assertEqual(self.env['res.partner'].new({'name': 'x'}).fmcg_overdue_amount, 0)

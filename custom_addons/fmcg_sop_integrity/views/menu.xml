@@ -26,4 +26,7 @@
               action="action_fmcg_sop_meetings" sequence="3"/>
     <menuitem id="menu_fmcg_distributor_visits" name="Kunjungan Distributor" parent="menu_fmcg_calendar"
               action="action_fmcg_distributor_visits" sequence="4"/>
+    <menuitem id="menu_fmcg_playbook" name="S&amp;OP Playbook" parent="menu_fmcg_sop_root"
+              action="action_fmcg_playbook" sequence="70"
+              groups="sales_team.group_sale_salesman,stock.group_stock_user,account.group_account_invoice"/>
 </odoo>

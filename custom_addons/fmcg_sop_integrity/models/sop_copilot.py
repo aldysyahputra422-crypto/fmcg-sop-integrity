@@ -23,7 +23,11 @@ INTENTS = (
     ('safety_alerts', ('safety', 'stok aman', 'reorder', 'restock', 'stok')),
     ('working_capital', ('modal kerja', 'working capital', 'nwc', 'cash')),
     ('help', ('bantuan', 'help', 'bisa apa', 'apa yang bisa')),
+    ('playbook', ('playbook', 's&op playbook', 'panduan')),
 )
+
+# "sop" as a word, but not a register/document name such as SOP/2026/0001
+SOP_RE = re.compile(r'\bsop\b(?!\s*[/-]\s*\d)')
 
 HELP_LINES = (
     "Berapa margin & piutang yang ditahan bulan ini?",
@@ -67,8 +71,7 @@ class FmcgSopCopilot(models.AbstractModel):
             intent, handler = 'audit_document', lambda: self._audit_document(match.group(1))
         else:
             norm = _normalize(text)
-            intent = next((i for table in (PHRASES, WORDS) for i, pats in table
-                           if any(p.search(norm) for p in pats)), 'fallback')
+            intent = self._route(norm, text.lower())
             handler = getattr(self, '_answer_%s' % intent, None) or self._answer_fallback
         try:
             answer, links = handler()
@@ -78,6 +81,18 @@ class FmcgSopCopilot(models.AbstractModel):
             answer, links = self._answer_fallback()
         return {'intent': intent, 'answer': answer,
                 'links': [l for l in links if l['ids']][:MAX_ITEMS]}
+
+    @staticmethod
+    def _route(norm, raw):
+        for i, pats in PHRASES:
+            if any(p.search(norm) for p in pats):
+                return i
+        if SOP_RE.search(raw):  # phrase-level: "Apa SOP approval?" is a playbook question
+            return 'playbook'
+        for i, pats in WORDS:
+            if any(p.search(norm) for p in pats):
+                return i
+        return 'fallback'
 
     @api.model
     def quick_asks(self):
@@ -115,8 +130,24 @@ class FmcgSopCopilot(models.AbstractModel):
     # ---- handlers: each returns (answer, links) --------------------------------------
 
     @api.model
+    def _playbook_articles(self):
+        return self.env['fmcg.playbook.article'].sudo().search([])
+
+    @api.model
     def _answer_help(self):
-        return self._help_text(), []
+        articles = self._playbook_articles()
+        return self._help_text(), [self._link("Lihat S&OP Playbook", 'fmcg.playbook.article',
+                                              articles)]
+
+    @api.model
+    def _answer_playbook(self):
+        articles = self._playbook_articles()
+        if not articles:
+            return "Belum ada artikel di S&OP Playbook.", []
+        lines = ["S&OP Playbook (%d artikel):" % len(articles)]
+        lines += ["- %s" % a.name for a in articles[:MAX_ITEMS]]
+        return "\n".join(lines), [self._link("Lihat S&OP Playbook", 'fmcg.playbook.article',
+                                              articles)]
 
     @api.model
     def _answer_fallback(self):

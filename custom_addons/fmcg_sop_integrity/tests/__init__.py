@@ -7,6 +7,7 @@ from . import test_override
 from . import test_safety_stock
 from . import test_sale_guard
 from . import test_views
+from . import test_playbook
 from . import test_calendar_visits
 from . import test_cockpit_assets
 from . import test_todo_activities
