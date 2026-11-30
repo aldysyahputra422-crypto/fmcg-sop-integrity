@@ -139,3 +139,9 @@ Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT d
 8. Install wkhtmltopdf 0.12.6 (needs user OK for the download and the installer), then check the cockpit PDF and a sales order PDF with the theme.
 9. Re-record the demo from `docs/DEMO_SCRIPT.md` (the `docs/img/suite-*.png` screenshots are already captured).
 10. Push `feat/suite-theme` (stacked on `feat/cockpit-copilot`) after the user confirms.
+
+## 2026-11-30 — PDF verification (wkhtmltopdf installed)
+- wkhtmltopdf 0.12.6 (patched qt) installed by the user from the official unsigned macOS pkg.
+- S&OP Executive Report: 6/6 PDF renders OK (docs/img/suite-report-pdf.png).
+- Standard Odoo documents (sale order, invoice): intermittent `Segmentation fault: 11` (exit -11) in the macOS wkhtmltopdf build — 2/6 OK via Odoo; 3/10 crashes on the bare body HTML even with no CSS/images/scripts, while a trivial page never crashes. Root cause: instability of the archived macOS build on macOS 14, not our module/theme. Mitigation: retry, or run Odoo on Linux/Docker for customer PDFs.
+- Odoo fetches report CSS via `web.base.url` (here http://localhost:8069); printing from a server on another port renders unstyled PDFs. A styled SO PDF renders with Odoo's normal layout — theme does not break customer documents.
