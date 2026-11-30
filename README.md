@@ -100,7 +100,7 @@ Under **FMCG S&OP Control > S&OP Calendar**, built on the native calendar:
 
 ### Approver To-Do flow
 
-When a salesperson requests an override, the eligible approvers (members of the rule's approver group, active, not portal, never the requester or the user whose action created the row) get a To-Do in the activity bell. No email is sent. The To-Do is created on request, closed on approve or reject, and cancelled when the row goes back to Blocked or when the document closes (order confirmed or cancelled, delivery done or cancelled). In the demo `admin` is also a sale manager, so it receives these To-Dos too. The cockpit caption "overrides waiting" adds the number of To-Dos assigned. Manual To-Dos are never touched.
+When a salesperson requests an override, the eligible approvers (members of the rule's approver group, active, not portal, never the requester or the user whose action created the row) get a To-Do (due today) in the activity menu. No email is sent. The To-Do is created on request, closed on approve or reject, and cancelled when the row goes back to Blocked or when the document closes (order confirmed or cancelled, delivery done or cancelled). In the demo `admin` is also a sale manager, so it receives these To-Dos too. The cockpit caption "overrides waiting" adds the number of To-Dos assigned. Manual To-Dos are never touched.
 
 ### S&OP Playbook
 
