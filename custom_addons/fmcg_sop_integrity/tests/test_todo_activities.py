@@ -81,7 +81,9 @@ class TestTodoActivities(FmcgCommon):
 
     def test_approvals_card_caption_mentions_todos(self):
         so, row = self._requested_row()
-        n = len(self._todos(row))
+        self.env.flush_all()
+        n = len(self.env['fmcg.sop.exception'].sudo().search(
+            [('state', '=', 'requested')])._fmcg_open_todos())
         data = self.env['fmcg.sop.exception'].cockpit_data('month')
         card = [c for c in data['cards'] if c['key'] == 'approvals'][0]
         self.assertIn('to-do', card['caption'])
@@ -96,3 +98,49 @@ class TestTodoActivities(FmcgCommon):
         self._todos(row).unlink()
         row._fmcg_schedule_missing_todos()
         self.assertEqual(len(self._todos(row)), n)
+
+    def test_manual_todo_ignored(self):
+        so, row = self._requested_row()
+        n = len(self._todos(row))
+        self._todos(row).unlink()
+        self.env['mail.activity'].sudo().create({
+            'res_model_id': self.env['ir.model']._get_id('fmcg.sop.exception'),
+            'res_id': row.id, 'activity_type_id': self.env.ref(TODO).id,
+            'user_id': self.sale_manager.id, 'automated': False, 'summary': 'manual'})
+        self.assertEqual(len(row._fmcg_open_todos()), 0)
+        row._fmcg_schedule_missing_todos()
+        self.assertEqual(len(row._fmcg_open_todos()), n)
+        self.env.flush_all()
+        total = len(self.env['fmcg.sop.exception'].sudo().search(
+            [('state', '=', 'requested')])._fmcg_open_todos())
+        data = self.env['fmcg.sop.exception'].cockpit_data('month')
+        card = [c for c in data['cards'] if c['key'] == 'approvals'][0]
+        self.assertIn('%d to-do' % total, card['caption'])  # manual one excluded
+
+    def test_cancel_sale_order_cancels_todos(self):
+        so, row = self._requested_row()
+        self.assertTrue(self._todos(row))
+        so.with_user(self.sale_manager).action_cancel()
+        self.assertFalse(self._todos(row))
+
+    def test_cancel_picking_cancels_todos(self):
+        picking = self._delivery(self.customer_mt, self._lot(60))
+        row = self.env['fmcg.sop.exception'].sudo().create({
+            'rule': 'credit', 'res_model': 'stock.picking', 'res_id': picking.id,
+            'partner_id': self.customer_mt.id, 'state': 'blocked'})
+        row.with_user(self.stock_user).action_request_override()
+        self.assertTrue(self._todos(row))
+        picking.action_cancel()
+        self.assertFalse(self._todos(row))
+
+    def test_sibling_todos_closed_on_approve(self):
+        so, row = self._requested_row()
+        sibling = self.env['fmcg.sop.exception'].sudo().create({
+            'rule': 'forecast', 'res_model': 'sale.order', 'res_id': so.id,
+            'partner_id': self.customer_mt.id, 'product_id': self.product_uht.id})
+        sibling.with_user(self.salesman).action_request_override()
+        self.assertTrue(self._todos(row) and self._todos(sibling))
+        row.with_user(self.sale_manager).action_approve()
+        self.assertEqual(sibling.state, 'approved')
+        self.assertFalse(self._todos(row))
+        self.assertFalse(self._todos(sibling))

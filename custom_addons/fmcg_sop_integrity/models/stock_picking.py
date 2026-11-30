@@ -113,8 +113,14 @@ class StockPicking(models.Model):
             })
         return failures
 
+    def action_cancel(self):
+        res = super().action_cancel()
+        self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('stock.picking', self.ids)
+        return res
+
     def _action_done(self):
         res = super()._action_done()
+        self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('stock.picking', self.ids)
         for picking in self.filtered(
                 lambda p: p.state == 'done' and p.picking_type_code == 'incoming'
                 and p.purchase_id.date_approve and not p.return_id and p.date_done):

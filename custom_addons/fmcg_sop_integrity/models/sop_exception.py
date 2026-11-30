@@ -167,7 +167,15 @@ class FmcgSopException(models.Model):
     def _fmcg_open_todos(self):
         return self.env['mail.activity'].sudo().search([
             ('res_model', '=', self._name), ('res_id', 'in', self.ids),
-            ('activity_type_id', '=', self.env.ref(self.TODO_XMLID).id)])
+            ('activity_type_id', '=', self.env.ref(self.TODO_XMLID).id),
+            ('automated', '=', True)])
+
+    @api.model
+    def _fmcg_cancel_document_todos(self, model, ids):
+        """The document closed outside the decision flow: drop the approvers' open To-Dos."""
+        self.sudo().search([
+            ('res_model', '=', model), ('res_id', 'in', ids), ('state', '=', 'requested'),
+        ])._fmcg_cancel_todos()
 
     def _fmcg_schedule_approver_todos(self):
         """One To-Do per eligible approver on this row; returns the created activities."""

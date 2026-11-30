@@ -33,7 +33,14 @@ class SaleOrder(models.Model):
                 messages += [f['message'] for f in failures]
         if messages:
             raise UserError("\n".join(messages))
-        return super().action_confirm()
+        res = super().action_confirm()
+        self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('sale.order', self.ids)
+        return res
+
+    def action_cancel(self):
+        res = super().action_cancel()
+        self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('sale.order', self.ids)
+        return res
 
     def _check_sop_approval_right(self, vals):
         # only the register approval path (sudo) may set the flag
