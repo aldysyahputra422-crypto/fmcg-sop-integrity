@@ -40,7 +40,7 @@ class TestTodoActivities(FmcgCommon):
         self.assertEqual(len(todos), len(users))
         for t in todos:
             self.assertEqual(t.activity_type_id, self.env.ref(TODO))
-            self.assertEqual(t.date_deadline, self._today() + timedelta(days=2))
+            self.assertEqual(t.date_deadline, self._today())
             self.assertIn(row.name, t.summary)
         self.assertTrue(all(u.active and not u.share for u in users))
 
@@ -121,6 +121,45 @@ class TestTodoActivities(FmcgCommon):
         so, row = self._requested_row()
         self.assertTrue(self._todos(row))
         so.with_user(self.sale_manager).action_cancel()
+        self.assertFalse(self._todos(row))
+
+    def test_cancel_sent_order_keeps_todos_until_wizard_confirmed(self):
+        so, row = self._requested_row()
+        so.sudo().state = 'sent'
+        manager_so = so.with_user(self.sale_manager)
+        action = manager_so.action_cancel()
+        self.assertEqual(action['res_model'], 'sale.order.cancel')
+        self.assertEqual(so.state, 'sent')
+        self.assertTrue(self._todos(row))  # wizard opened, nothing cancelled yet
+        wizard = self.env['sale.order.cancel'].with_user(self.sale_manager).with_context(
+            action['context']).create({'order_id': so.id})
+        wizard.action_cancel()
+        self.assertEqual(so.state, 'cancel')
+        self.assertFalse(self._todos(row))
+
+    def test_confirm_order_cancels_todos(self):
+        so, row = self._requested_row()
+        self.assertTrue(self._todos(row))
+        so.sudo().is_sop_manager_approved = True  # approved past the guard, row itself left requested
+        so.with_user(self.sale_manager).action_confirm()
+        self.assertEqual(so.state, 'sale')
+        self.assertEqual(row.state, 'requested')
+        self.assertFalse(self._todos(row))
+
+    def test_validate_picking_cancels_todos(self):
+        self.customer_mt.sudo().write({
+            'use_partner_credit_limit': True, 'credit_limit': 1_000_000})
+        self._invoice(self.customer_mt, 1_500_000, 30)
+        picking = self._delivery(self.customer_mt, self._lot(60))
+        self._assert_blocked(lambda: picking.with_user(self.stock_user).button_validate())
+        row = self._exceptions(picking)
+        self.assertEqual(row.rule, 'credit')
+        row.with_user(self.stock_user).action_request_override()
+        self.assertTrue(self._todos(row))
+        picking.sudo().fmcg_credit_released = True  # released after the request
+        self.env.flush_all()
+        picking.with_user(self.stock_user).button_validate()
+        self.assertEqual(picking.state, 'done')
         self.assertFalse(self._todos(row))
 
     def test_cancel_picking_cancels_todos(self):

@@ -37,8 +37,9 @@ class SaleOrder(models.Model):
         self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('sale.order', self.ids)
         return res
 
-    def action_cancel(self):
-        res = super().action_cancel()
+    def _action_cancel(self):
+        # not action_cancel: on a sent order that only opens the cancel wizard
+        res = super()._action_cancel()
         self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('sale.order', self.ids)
         return res
 

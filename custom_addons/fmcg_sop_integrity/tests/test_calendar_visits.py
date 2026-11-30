@@ -21,6 +21,18 @@ class TestCalendarVisits(FmcgCommon):
             check(self, self.env, xmlid)
             check(self, self.env(user=self.salesman), xmlid)
 
+    def test_visit_and_review_actions_use_plain_calendar_view(self):
+        view = self.env.ref('fmcg_sop_integrity.view_fmcg_event_calendar')
+        for xmlid in ('fmcg_sop_integrity.action_fmcg_sop_meetings',
+                      'fmcg_sop_integrity.action_fmcg_distributor_visits'):
+            action = self.env.ref(xmlid)
+            for user in (self.env.user, self.salesman):
+                views = self.env['calendar.event'].with_user(user).get_views(
+                    [(v.view_id.id, v.view_mode) for v in action.view_ids]
+                    + [(False, 'list'), (False, 'form')])
+                self.assertEqual(views['views']['calendar']['id'], view.id, xmlid)
+                self.assertNotIn('attendee_calendar', views['views']['calendar']['arch'])
+
     def test_event_types_and_filters(self):
         meeting = self.env.ref('fmcg_sop_integrity.event_type_sop_meeting')
         visit = self.env.ref('fmcg_sop_integrity.event_type_distributor_visit')

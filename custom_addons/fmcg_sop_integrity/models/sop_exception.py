@@ -155,7 +155,6 @@ class FmcgSopException(models.Model):
         return True
 
     TODO_XMLID = 'mail.mail_activity_data_todo'
-    TODO_DEADLINE_DAYS = 2
 
     def _fmcg_approvers(self):
         """Active internal users of the rule's approver group (implied members included),
@@ -184,7 +183,7 @@ class FmcgSopException(models.Model):
         """One To-Do per eligible approver on this row; returns the created activities."""
         self.ensure_one()
         row = self.sudo().with_context(mail_activity_quick_update=True)
-        deadline = fields.Date.context_today(self) + timedelta(days=self.TODO_DEADLINE_DAYS)
+        deadline = fields.Date.context_today(self)  # due today: shows as a badge in the activity menu
         rule_label = dict(self._fields['rule'].selection)[self.rule]
         doc = self.env[self.res_model].sudo().browse(self.res_id)
         note = _("%(rule)s on %(doc)s: measured %(measured)s against %(threshold)s.",
