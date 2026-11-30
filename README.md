@@ -164,6 +164,12 @@ vendor bill → payment, SO → delivery → invoice → payment. The last month
 undelivered orders and open invoices; two General Trade customers pay late, so their next delivery
 is held by the overdue rule for real. Projects (4, with tasks) and Discuss channels (3) are
 **generated**, not from Kaggle; the figures quoted in Discuss are computed from the seeded records.
+The Discuss **Inbox** of the admin and demo users gets ~8 internal notes from other divisions
+(Gudang, Purchasing, Finance, QA, Trade Marketing, Logistik, Sales), each posted on the real record
+it is about (held delivery, overdue invoice, late PO, receipt, product, promo task, open order,
+register row). The authors are company contacts without a login. The seeder switches those users to
+"Handle in Odoo" notifications (otherwise Odoo e-mails them instead of using the Inbox); the notes
+are internal, so nothing is e-mailed to customers or vendors.
 
 ```sh
 # 1. aggregate the raw CSV (not committed) into data/kaggle/*.csv — already done in the repo

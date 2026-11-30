@@ -110,3 +110,15 @@ class TestKaggleSeed(FmcgCommon):
         self.assertEqual(len(channel), 1)
         bodies = ' '.join(channel.message_ids.mapped('body'))
         self.assertIn('Rp', bodies)
+
+    def test_inbox_messages_from_divisions(self):
+        self._seed()
+        admin = self.env.ref('base.user_admin')
+        self.assertEqual(admin.notification_type, 'inbox')
+        inbox = self.env['mail.message'].with_user(admin).search([('needaction', '=', True)])
+        self.assertGreaterEqual(len(inbox), 4)
+        authors = inbox.author_id.mapped('name')
+        self.assertTrue(any('Purchasing' in a for a in authors), authors)
+        # internal notes only: nothing is e-mailed to customers or vendors
+        self.assertTrue(all(m.subtype_id == self.env.ref('mail.mt_note') for m in inbox))
+        self.assertFalse(self.env['mail.mail'].search([('mail_message_id', 'in', inbox.ids)]))

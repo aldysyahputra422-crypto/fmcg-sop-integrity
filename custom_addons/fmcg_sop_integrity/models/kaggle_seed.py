@@ -21,6 +21,7 @@ from odoo.modules.module import get_module_resource
 
 SEED_MONTH_PARAM = 'fmcg_sop_integrity.kaggle_seed_month'
 SEED_EXTRAS_PARAM = 'fmcg_sop_integrity.kaggle_seed_extras'
+SEED_INBOX_PARAM = 'fmcg_sop_integrity.kaggle_seed_inbox'
 RP_PER_UNIT = 4000          # dataset price_unit -> Rupiah (assumption, README)
 COST_RATIO = 0.76           # standard cost = 76% of the list price (~24% gross margin)
 PO_BUFFER = 1.05
@@ -376,6 +377,9 @@ class FmcgKaggleSeed(models.AbstractModel):
         if extras and not params.get_param(SEED_EXTRAS_PARAM):
             self.env['fmcg.kaggle.extras']._extras_seed(products, customers)
             params.set_param(SEED_EXTRAS_PARAM, fields.Datetime.to_string(fields.Datetime.now()))
+        if extras and not params.get_param(SEED_INBOX_PARAM):
+            self.env['fmcg.kaggle.extras']._extras_inbox()
+            params.set_param(SEED_INBOX_PARAM, fields.Datetime.to_string(fields.Datetime.now()))
         if commit:
             self.env.cr.commit()  # pylint: disable=invalid-commit
         return True

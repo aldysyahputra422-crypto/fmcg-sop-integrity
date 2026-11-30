@@ -148,3 +148,119 @@ class FmcgKaggleExtras(models.AbstractModel):
     def _extras_seed(self, products, customers):
         self._extras_projects()
         self._extras_discuss(products, customers)
+
+    # ------------------------------------------------------------------ inbox
+    DIVISIONS = {
+        'gudang': 'Andi Pratama (Gudang Surabaya)',
+        'purchasing': 'Dewi Lestari (Purchasing)',
+        'qa': 'Rizky Hidayat (Quality Assurance)',
+        'marketing': 'Maya Sari (Trade Marketing)',
+        'logistik': 'Fajar Nugroho (Logistik & Distribusi)',
+    }
+
+    @api.model
+    def _extras_division_partners(self):
+        """Division staff as contacts of the company (they write messages; no login)."""
+        company = self.env.company.partner_id
+        Partner = self.env['res.partner']
+        out = {}
+        for key, name in self.DIVISIONS.items():
+            out[key] = Partner.search([('name', '=', name), ('parent_id', '=', company.id)],
+                                      limit=1) or Partner.create({
+                'name': name, 'parent_id': company.id, 'type': 'contact',
+                'email': '%s@fmcg-demo.invalid' % key})
+        return out
+
+    @api.model
+    def _extras_inbox_items(self):
+        """(author key or user key, record, body) from the seeded records; missing records
+        are skipped."""
+        rp = lambda v: 'Rp {:,.0f}'.format(v).replace(',', '.')
+        today = fields.Date.context_today(self)
+        items = []
+        held = self.env['stock.picking'].search(
+            [('partner_id.ref', 'in', ('KGL-C-111', 'KGL-C-312')),
+             ('picking_type_code', '=', 'outgoing'), ('state', 'not in', ('done', 'cancel'))],
+            limit=1)
+        if held:
+            items.append(('gudang', held, "Pengiriman %s ke %s sudah siap di dock tapi tertahan "
+                          "sistem (piutang jatuh tempo). Mohon Finance cek di S&OP register "
+                          "sebelum truk berangkat jam 14.00." % (held.name, held.partner_id.name)))
+        overdue = self.env['account.move'].search(
+            [('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
+             ('payment_state', '=', 'not_paid'), ('invoice_date_due', '<', today)],
+            order='invoice_date_due asc', limit=1)
+        if overdue:
+            items.append(('finance', overdue, "Invoice %s (%s) sudah lewat jatuh tempo %d hari, "
+                          "sisa %s. Sales tolong follow up minggu ini." % (
+                              overdue.name, overdue.partner_id.name,
+                              (today - overdue.invoice_date_due).days,
+                              rp(overdue.amount_residual))))
+        po = self.env['purchase.order'].search(
+            [('partner_id.ref', '=like', 'KGL-V-%'), ('state', '=', 'purchase')],
+            order='date_approve desc', limit=1)
+        if po:
+            seller = po.order_line[:1].product_id.seller_ids[:1]
+            items.append(('purchasing', po, "PO %s dari %s: lead time aktual vendor sekarang "
+                          "%.1f hari (janji %d hari); safety stock dihitung ulang dari angka aktual ini." % (
+                              po.name, po.partner_id.name, seller.fmcg_actual_lead_time,
+                              seller.delay)))
+        receipt = self.env['stock.picking'].search(
+            [('picking_type_code', '=', 'incoming'), ('state', '=', 'done')],
+            order='date_done desc', limit=1)
+        if receipt:
+            items.append(('logistik', receipt, "Penerimaan %s sudah divalidasi. Dua palet "
+                          "ditaruh di rak transit dulu, putaway besok pagi." % receipt.name))
+        yogurt = self.env['product.template'].search(
+            [('default_code', '=like', 'YO-%')], order='default_code', limit=1)
+        if yogurt:
+            items.append(('qa', yogurt, "Hasil uji mikro batch terbaru %s lolos. Shelf life "
+                          "minimal ke Modern Trade tetap 30 hari, mohon tetap FEFO." %
+                          yogurt.display_name))
+        task = self.env['project.task'].search(
+            [('project_id.name', '=', 'Program Promo Ramadan 2027')], limit=1)
+        if task:
+            items.append(('marketing', task, "Draft mekanisme promo (beli 2 gratis 1) sudah "
+                          "saya lampirkan konsepnya. Margin per SKU tolong dicek supaya tidak "
+                          "di bawah 8%."))
+        order = self.env['sale.order'].search(
+            [('partner_id.ref', '=like', 'KGL-C-%'), ('state', '=', 'sale'),
+             ('delivery_status', '!=', 'full')], order='date_order desc', limit=1)
+        if order:
+            items.append(('sales', order, "Order %s dari %s sudah confirm, customer minta "
+                          "dikirim sebelum Jumat." % (order.name, order.partner_id.name)))
+        row = self.env['fmcg.sop.exception'].search(
+            [('state', 'in', ('blocked', 'requested'))], order='id desc', limit=1)
+        if row:
+            items.append(('finance', row, "Exception %s: saya review dulu riwayat bayarnya, "
+                          "keputusan approve/reject hari ini." % row.name))
+        return items
+
+    @api.model
+    def _extras_inbox(self):
+        """Messages from other divisions on real records, addressed to the managers and admin
+        so they land in their Discuss Inbox (needaction notifications)."""
+        users = self._extras_users()
+        # notifications are only kept in Odoo (Discuss Inbox) for "Handle in Odoo" users;
+        # with "By email" they become outgoing mails and the Inbox stays empty
+        self.env['res.users'].browse({u.id for u in users.values()}).sudo().write(
+            {'notification_type': 'inbox'})
+        divisions = self._extras_division_partners()
+        recipients = list({u.partner_id.id for u in users.values()})
+        now = fields.Datetime.now()
+        items = self._extras_inbox_items()
+        for n, (who, record, body) in enumerate(items):
+            if who in divisions:
+                author, poster = divisions[who], record.sudo()
+            else:
+                author, poster = users[who].partner_id, record.with_user(users[who]).sudo()
+            message = poster.message_post(
+                body=body, author_id=author.id, partner_ids=[
+                    p for p in recipients if p != author.id],
+                # internal note: reaches the named colleagues, never the record's
+                # customer/vendor followers
+                message_type='comment', subtype_xmlid='mail.mt_note')
+            when = now - timedelta(hours=2 + 5 * (len(items) - n))
+            self.env.cr.execute("UPDATE mail_message SET date=%s WHERE id=%s",
+                                (when, message.id))
+        return len(items)
