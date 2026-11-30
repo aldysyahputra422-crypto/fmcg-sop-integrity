@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_sop_executive" model="report.paperformat">
+        <field name="name">S&amp;OP Executive A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">14</field>
+        <field name="margin_bottom">14</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_sop_executive" model="ir.actions.report">
+        <field name="name">S&amp;OP Executive Report</field>
+        <field name="model">fmcg.sop.exception</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">fmcg_sop_integrity.report_sop_executive</field>
+        <field name="report_file">fmcg_sop_integrity.report_sop_executive</field>
+        <field name="paperformat_id" ref="paperformat_sop_executive"/>
+        <field name="print_report_name">'sop-executive-report'</field>
+    </record>
+
+    <template id="report_sop_executive">
+        <t t-call="web.html_container">
+            <t t-call="web.basic_layout">
+                <style>
+                    .sop { font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color: #18181B; }
+                    .sop h1 { font-size: 20pt; margin: 0; color: #18181B; }
+                    .sop h2 { font-size: 11pt; margin: 18px 0 6px; padding-bottom: 3px;
+                              border-bottom: 2px solid #2563EB; color: #18181B; }
+                    .sop .head { background: #18181B; color: #FFFFFF; padding: 14px 18px; border-radius: 10px; }
+                    .sop .head h1 { color: #FFFFFF; }
+                    .sop .head .sub { color: #D4D4D8; font-size: 9pt; margin-top: 4px; }
+                    .sop table { width: 100%; border-collapse: collapse; }
+                    .sop th { text-align: left; background: #F4F4F5; color: #52525B; font-size: 8pt;
+                              text-transform: uppercase; padding: 5px 6px; border-bottom: 1px solid #D4D4D8; }
+                    .sop td { padding: 5px 6px; border-bottom: 1px solid #E4E4E7; vertical-align: top; }
+                    .sop .num { text-align: right; white-space: nowrap; }
+                    .sop .empty { text-align: center; color: #52525B; }
+                    .sop .kpis td { width: 25%; padding: 10px; border: 1px solid #E4E4E7; background: #F4F4F5; }
+                    .sop .kpi-value { font-size: 14pt; font-weight: bold; color: #2563EB; }
+                    .sop .kpi-label { font-size: 8pt; color: #52525B; text-transform: uppercase; }
+                    .sop .kpi-delta { font-size: 8pt; color: #52525B; }
+                    .sop .foot { margin-top: 14px; font-size: 8pt; color: #52525B; }
+                </style>
+                <div class="page sop">
+                    <t t-set="k" t-value="cockpit['kpis']"/>
+                    <t t-set="money" t-value="cockpit['money']"/>
+                    <div class="head">
+                        <h1>S&amp;OP Executive Report</h1>
+                        <div class="sub">
+                            <span t-out="company.name"/> | Periode: <span t-out="cockpit['period']['label']"/>
+                            | Dicetak: <span t-out="printed_at"/>
+                        </div>
+                    </div>
+
+                    <h2>Ringkasan KPI</h2>
+                    <table class="kpis">
+                        <tr>
+                            <td>
+                                <div class="kpi-value" t-out="fmt(k['protected']['value'])"/>
+                                <div class="kpi-label">Rupiah protected</div>
+                                <div class="kpi-delta">
+                                    <t t-if="k['protected']['delta_pct'] is None">vs periode lalu: n/a</t>
+                                    <t t-else="">vs periode lalu: <t t-out="'%+.1f' % k['protected']['delta_pct']"/>%</t>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="kpi-value" t-out="k['blocked']['value']"/>
+                                <div class="kpi-label">Exceptions blocked</div>
+                                <div class="kpi-delta">
+                                    <t t-if="k['blocked']['delta_pct'] is None">vs periode lalu: n/a</t>
+                                    <t t-else="">vs periode lalu: <t t-out="'%+.1f' % k['blocked']['delta_pct']"/>%</t>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="kpi-value" t-out="k['awaiting']['value']"/>
+                                <div class="kpi-label">Awaiting approval</div>
+                            </td>
+                            <td>
+                                <div class="kpi-value" t-out="fmt(k['wc_at_risk']['value'])"/>
+                                <div class="kpi-label">Working capital at risk</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <h2>Rupiah protected per kategori</h2>
+                    <table>
+                        <thead><tr><th>Kategori</th><th class="num">Dokumen</th><th class="num">Nilai</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="[('Margin gap blocked', 'margin_gap'), ('Forecast spikes blocked', 'forecast_excess'), ('Credit exposure held', 'credit_held'), ('Shelf-life SLA holds', 'shelf_life_avoided')]" t-as="part">
+                                <td t-out="part[0]"/>
+                                <td class="num" t-out="len(money[part[1]]['ids'])"/>
+                                <td class="num" t-out="fmt(money[part[1]]['value'])"/>
+                            </tr>
+                            <tr>
+                                <td><b>Total</b></td>
+                                <td/>
+                                <td class="num"><b t-out="fmt(money['total'])"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h2>Ringkasan kartu</h2>
+                    <table>
+                        <thead><tr><th>Kartu</th><th class="num">Nilai</th><th>Keterangan</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="cockpit['cards']" t-as="card">
+                                <td t-out="card['title']"/>
+                                <td class="num" t-out="card['display']"/>
+                                <td t-out="card['caption']"/>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h2>Funnel pesanan</h2>
+                    <table>
+                        <thead><tr><th>Tahap</th><th class="num">Jumlah</th><th class="num">Nilai</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="cockpit['funnel']" t-as="stage">
+                                <td t-out="funnel_labels.get(stage['stage'], stage['stage'])"/>
+                                <td class="num" t-out="stage['count']"/>
+                                <td class="num" t-out="fmt(stage['value'])"/>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h2>10 exception terbuka terbesar</h2>
+                    <table>
+                        <thead><tr><th>Referensi</th><th>Aturan</th><th>Dokumen</th><th>Mitra</th>
+                            <th class="num">Nilai</th><th>Status</th><th class="num">Usia (hari)</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="register" t-as="row">
+                                <td t-out="row['name']"/>
+                                <td t-out="row['rule']"/>
+                                <td t-out="row['document']"/>
+                                <td t-out="row['partner']"/>
+                                <td class="num" t-out="fmt(row['amount'])"/>
+                                <td t-out="row['state']"/>
+                                <td class="num" t-out="row['age_days']"/>
+                            </tr>
+                            <tr t-if="not register"><td colspan="7" class="empty">Tidak ada data</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h2>Batch mendekati kedaluwarsa</h2>
+                    <table>
+                        <thead><tr><th>Batch</th><th>Produk</th><th>Kedaluwarsa</th>
+                            <th class="num">Sisa hari</th><th class="num">Qty</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="lots" t-as="lot">
+                                <td t-out="lot['name']"/>
+                                <td t-out="lot['product']"/>
+                                <td t-out="lot['expiry']"/>
+                                <td class="num" t-out="lot['days_left']"/>
+                                <td class="num" t-out="'%g' % lot['qty']"/>
+                            </tr>
+                            <tr t-if="not lots"><td colspan="5" class="empty">Tidak ada data</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h2>Lead time vendor terlama</h2>
+                    <table>
+                        <thead><tr><th>Vendor</th><th>Produk</th>
+                            <th class="num">Lead time (hari)</th><th class="num">Penerimaan</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="vendors" t-as="v">
+                                <td t-out="v['vendor']"/>
+                                <td t-out="v['product']"/>
+                                <td class="num" t-out="'%.1f' % v['lead_time']"/>
+                                <td class="num" t-out="v['deliveries']"/>
+                            </tr>
+                            <tr t-if="not vendors"><td colspan="4" class="empty">Tidak ada data</td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="foot">Laporan dibuat otomatis dari S&amp;OP Control Cockpit.</div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -27,6 +27,13 @@ class TestCockpitAssets(TransactionCase):
         self.assertFalse(bundle.css_errors, "SCSS errors: %s" % bundle.css_errors)
         self.assertIn('o_fmcg_cockpit', css)
 
+    def test_export_buttons_in_bundle(self):
+        bundle = self.env['ir.qweb']._get_asset_bundle('web.assets_backend', css=True, js=True)
+        js = ''.join(a.content for a in bundle.javascripts
+                     if 'fmcg_sop_integrity/static/src/cockpit' in a.url)
+        self.assertIn('action_cockpit_pdf', js)
+        self.assertIn('action_cockpit_csv', js)
+
     def test_copilot_in_bundle(self):
         bundle = self.env['ir.qweb']._get_asset_bundle('web.assets_backend', css=True, js=True)
         js = ''.join(a.content for a in bundle.javascripts

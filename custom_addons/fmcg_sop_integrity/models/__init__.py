@@ -3,6 +3,7 @@ from . import res_partner
 from . import sale_order
 from . import sop_exception
 from . import sop_cockpit
+from . import sop_report
 from . import product_supplierinfo
 from . import stock_picking
 from . import sop_playbook

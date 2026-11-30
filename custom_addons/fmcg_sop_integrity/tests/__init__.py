@@ -11,3 +11,4 @@ from . import test_playbook
 from . import test_calendar_visits
 from . import test_cockpit_assets
 from . import test_todo_activities
+from . import test_reports

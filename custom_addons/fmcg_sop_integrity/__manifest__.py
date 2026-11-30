@@ -19,6 +19,7 @@
         'views/calendar_views.xml',
         'views/playbook_views.xml',
         'views/menu.xml',
+        'report/executive_report.xml',
     ],
     'assets': {
         'web.assets_backend': [

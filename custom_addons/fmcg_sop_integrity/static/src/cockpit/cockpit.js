@@ -108,6 +108,7 @@ export class FmcgCockpit extends Component {
             data: null,
             error: false,
             loading: false,
+            exporting: false,
             period: "month",
             calendarMonth: null, // 'YYYY-MM' target of the calendar; null = current month
             view: "overview",
@@ -200,6 +201,21 @@ export class FmcgCockpit extends Component {
         if (period !== this.state.period && !this.state.loading) {
             this.state.period = period;
             this.load();
+        }
+    }
+
+    /** Executive PDF / register CSV for the current period; the server returns the action. */
+    async exportReport(kind) {
+        if (this.state.loading || this.state.exporting) {
+            return;
+        }
+        this.state.exporting = true;
+        try {
+            const method = kind === "pdf" ? "action_cockpit_pdf" : "action_cockpit_csv";
+            const result = await this.orm.call("fmcg.sop.exception", method, [this.state.period]);
+            await this.action.doAction(result);
+        } finally {
+            this.state.exporting = false;
         }
     }
 
