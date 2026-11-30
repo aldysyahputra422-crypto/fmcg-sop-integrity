@@ -50,6 +50,21 @@
         </field>
     </record>
 
+    <record id="view_partner_form_fmcg_visit" model="ir.ui.view">
+        <field name="name">res.partner.form.fmcg.visit</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <field name="fmcg_commercial_customer_rank" invisible="1"/>
+                <button name="action_fmcg_schedule_visit" type="object" class="oe_stat_button"
+                        icon="fa-calendar" string="Jadwalkan kunjungan"
+                        invisible="not id or not fmcg_commercial_customer_rank"
+                        groups="sales_team.group_sale_salesman"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_order_form_fmcg" model="ir.ui.view">
         <field name="name">sale.order.form.fmcg.sop</field>
         <field name="model">sale.order</field>

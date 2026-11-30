@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_fmcg_lot_expiry_calendar" model="ir.ui.view">
+        <field name="name">stock.lot.calendar.fmcg.expiry</field>
+        <field name="model">stock.lot</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <calendar string="Lot Expiries" date_start="expiration_date" color="product_id"
+                      mode="month" quick_create="0" create="0" event_limit="5">
+                <field name="name"/>
+                <field name="product_id"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="action_fmcg_calendar_expiries" model="ir.actions.act_window">
+        <field name="name">Lot Expiries</field>
+        <field name="res_model">stock.lot</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('view_fmcg_lot_expiry_calendar')})]"/>
+        <field name="domain">[('product_id.use_expiration_date', '=', True), ('expiration_date', '!=', False)]</field>
+    </record>
+
+    <record id="view_fmcg_receipt_calendar" model="ir.ui.view">
+        <field name="name">stock.picking.calendar.fmcg.receipts</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <calendar string="Incoming Receipts" date_start="scheduled_date" color="partner_id"
+                      mode="month" quick_create="0" create="0" event_limit="5">
+                <field name="name"/>
+                <field name="partner_id"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="action_fmcg_calendar_receipts" model="ir.actions.act_window">
+        <field name="name">Incoming Receipts</field>
+        <field name="res_model">stock.picking</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('view_fmcg_receipt_calendar')})]"/>
+        <field name="domain">[('picking_type_code', '=', 'incoming'), ('state', 'not in', ('done', 'cancel'))]</field>
+    </record>
+
+    <record id="view_fmcg_event_calendar" model="ir.ui.view">
+        <field name="name">calendar.event.calendar.fmcg</field>
+        <field name="model">calendar.event</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <calendar string="Events" date_start="start" date_stop="stop" date_delay="duration"
+                      all_day="allday" color="user_id" mode="month" event_open_popup="true"
+                      quick_create="0">
+                <field name="name"/>
+                <field name="partner_ids"/>
+                <field name="user_id"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="action_fmcg_sop_meetings" model="ir.actions.act_window">
+        <field name="name">S&amp;OP Reviews</field>
+        <field name="res_model">calendar.event</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('view_fmcg_event_calendar')})]"/>
+        <field name="domain" eval="[('categ_ids', 'in', [ref('event_type_sop_meeting')])]"/>
+        <field name="context" eval="{'default_categ_ids': [(6, 0, [ref('event_type_sop_meeting')])]}"/>
+    </record>
+
+    <record id="action_fmcg_distributor_visits" model="ir.actions.act_window">
+        <field name="name">Kunjungan Distributor</field>
+        <field name="res_model">calendar.event</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('view_fmcg_event_calendar')})]"/>
+        <field name="domain" eval="[('categ_ids', 'in', [ref('event_type_distributor_visit')])]"/>
+        <field name="context" eval="{'default_categ_ids': [(6, 0, [ref('event_type_distributor_visit')])]}"/>
+    </record>
+</odoo>

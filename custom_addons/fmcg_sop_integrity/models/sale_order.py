@@ -33,7 +33,15 @@ class SaleOrder(models.Model):
                 messages += [f['message'] for f in failures]
         if messages:
             raise UserError("\n".join(messages))
-        return super().action_confirm()
+        res = super().action_confirm()
+        self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('sale.order', self.ids)
+        return res
+
+    def _action_cancel(self):
+        # not action_cancel: on a sent order that only opens the cancel wizard
+        res = super()._action_cancel()
+        self.env['fmcg.sop.exception']._fmcg_cancel_document_todos('sale.order', self.ids)
+        return res
 
     def _check_sop_approval_right(self, vals):
         # only the register approval path (sudo) may set the flag
@@ -58,9 +66,11 @@ class SaleOrder(models.Model):
     def _fmcg_reset_approval(self):
         open_orders = self.filtered(lambda o: o.state in ('draft', 'sent'))
         # a request made before the edit must not be approvable afterwards
-        self.env['fmcg.sop.exception'].sudo().search([
+        requested = self.env['fmcg.sop.exception'].sudo().search([
             ('res_model', '=', 'sale.order'), ('res_id', 'in', open_orders.ids),
-            ('state', '=', 'requested')]).write({'state': 'blocked', 'requested_by': False})
+            ('state', '=', 'requested')])
+        requested._fmcg_cancel_todos()
+        requested.write({'state': 'blocked', 'requested_by': False})
         orders = open_orders.filtered('is_sop_manager_approved')
         if orders:
             orders.sudo().write({'is_sop_manager_approved': False})

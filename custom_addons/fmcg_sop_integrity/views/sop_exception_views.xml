@@ -41,6 +41,12 @@
                     <field name="state" widget="statusbar" statusbar_visible="blocked,requested,approved"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_playbook" type="object" class="oe_stat_button"
+                                icon="fa-book" invisible="playbook_count == 0">
+                            <field name="playbook_count" widget="statinfo" string="Playbook"/>
+                        </button>
+                    </div>
                     <div class="oe_title">
                         <h1><field name="name"/></h1>
                     </div>

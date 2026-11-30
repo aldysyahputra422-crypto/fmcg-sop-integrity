@@ -288,6 +288,52 @@
         }
     }
 
+    .o_fmcg_period_row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+
+        .o_fmcg_segment_dark {
+            margin-top: 0;
+        }
+    }
+
+    .o_fmcg_export {
+        display: inline-flex;
+        gap: 6px;
+    }
+
+    .o_fmcg_export_btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--fmcg-line);
+        border-radius: 10px;
+        padding: 6px 12px;
+        background: var(--fmcg-glass-strong);
+        color: var(--fmcg-ink);
+        font-size: 0.8rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover:not(:disabled) {
+            background: var(--fmcg-white);
+        }
+
+        &:disabled {
+            cursor: progress;
+            opacity: 0.6;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 1px;
+        }
+    }
+
     // ---- body: content + copilot slot -----------------------------------------------
 
     .o_fmcg_body {
