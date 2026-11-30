@@ -196,11 +196,12 @@ html .o_web_client > .o_action_manager > .o_action.o_fmcg_cockpit {
         min-width: 0;
     }
 
+    // The pill wraps under a long Rupiah value instead of spilling into the next KPI.
     .o_fmcg_kpi_value_row {
-        display: inline-flex;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        white-space: nowrap;
+        gap: 2px 8px;
     }
 
     .o_fmcg_kpi_value {
@@ -1109,6 +1110,26 @@ html .o_web_client > .o_action_manager > .o_action.o_fmcg_cockpit {
     }
 
     // ---- responsive ------------------------------------------------------------------
+
+    // Laptop widths: long Rupiah KPIs must fit their column (no spill into the next KPI).
+    @media (max-width: 1599.98px) {
+        .o_fmcg_kpis {
+            gap: 14px;
+        }
+
+        .o_fmcg_kpi {
+            gap: 10px;
+        }
+
+        .o_fmcg_kpi_icon {
+            width: 36px;
+            height: 36px;
+        }
+
+        .o_fmcg_kpi_value {
+            font-size: 1.08rem;
+        }
+    }
 
     @media (max-width: 1799.98px) {
         &.is-copilot-docked.is-copilot-open {

@@ -75,6 +75,9 @@ Anything else gets "Belum bisa menjawab itu" and the list above. The conversatio
 The suite work adds a second addon, `fmcg_backend_theme`, and extends `fmcg_sop_integrity` so the S&OP controls sit inside the normal Odoo apps instead of beside them.
 
 ![Themed sales order form](docs/img/suite-sales-form.png)
+![Project seeded with S&OP work (generated demo content)](docs/img/suite-project.png)
+![Dashboards with the Kaggle-based sales data](docs/img/suite-dashboards.png)
+![Discuss channel quoting seeded figures](docs/img/suite-discuss.png)
 ![S&OP Calendar](docs/img/suite-calendar.png)
 ![S&OP Playbook](docs/img/suite-playbook.png)
 ![Executive report (HTML)](docs/img/suite-report.png)
