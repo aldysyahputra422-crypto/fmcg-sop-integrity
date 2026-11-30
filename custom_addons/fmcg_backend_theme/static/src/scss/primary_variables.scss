@@ -1,0 +1,50 @@
+// FMCG backend theme — primary variables.
+// Prepended to web._assets_primary_variables so these plain (non-!default)
+// declarations are set before web's `!default` ones, which then keep ours.
+// Only variables that exist in Odoo 18 web/mail are declared here.
+
+// Brand -----------------------------------------------------------------------
+$o-brand-odoo: #18181B;            // navbar, loading indicator
+$o-brand-primary: #2563EB;         // royal blue: primary buttons, links, focus
+$o-action: #2563EB;
+
+// Contextual colours (cockpit palette, darkened where white text must reach 4.5:1)
+$o-success: #15803D;               // white text 5.0:1
+$o-info: #3F7385;                  // teal #4B8396 darkened, white text 5.3:1
+$o-warning: #F59E0B;               // used with dark text (8.3:1)
+$o-danger: #DC2626;                // white text 4.8:1
+
+$o-theme-text-colors: (
+    "success": #15803D,
+    "info": #3F7385,
+    "warning": #A16207,
+    "danger": #DC2626,
+);
+
+// Text ------------------------------------------------------------------------
+$o-main-text-color: #3F3F46;       // 10.4:1 on white, 8.9:1 on the mesh
+$o-main-headings-color: #18181B;
+
+// Surfaces ----------------------------------------------------------------------
+$o-webclient-background-color: #F4F4F5;   // alabaster (list header, body)
+
+// Radii: controls 10–12px; sheets/cards/dialogs get 20px in backend.scss ------
+$o-border-radius: 0.75rem;         // 12px
+$o-border-radius-sm: 0.625rem;     // 10px
+$o-border-radius-lg: 1rem;         // 16px
+
+// Navbar (web/static/src/webclient/navbar/navbar.variables.scss) -------------
+$o-navbar-background: #18181B;
+$o-navbar-border-bottom: 1px solid #18181B;
+$o-navbar-padding-v: 6px;          // entries become 34px pills inside the 46px bar
+$o-navbar-entry-margin-h: 2px;
+$o-navbar-entry-padding-h: 0.8em;
+$o-navbar-entry-border-radius: 999px;
+$o-navbar-entry-color: #D4D4D8;    // 12:1 on #18181B
+$o-navbar-entry-color--hover: #FFFFFF;
+$o-navbar-entry-bg--hover: rgba(255, 255, 255, 0.10);
+$o-navbar-entry-bg--active: rgba(255, 255, 255, 0.16);
+$o-navbar-brand-color: #FFFFFF;
+$o-navbar-badge-bg: #2563EB;
+$o-navbar-badge-color: #FFFFFF;
+$o-navbar-badge-text-shadow: none;

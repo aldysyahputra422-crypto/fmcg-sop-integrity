@@ -1,0 +1,448 @@
+// FMCG backend theme — the S&OP Control Cockpit's visual language for every app.
+//
+// Rules: surfaces, colours, radii, shadows and spacing only. No display /
+// position / flex changes to Odoo layout containers, nothing hidden.
+// Everything is scoped under .o_web_client (or body-level overlays such as
+// dialogs, dropdowns and popovers). The cockpit (.o_fmcg_cockpit) paints its
+// own background and cards and is never restyled from here.
+
+// Marker used by the asset test to prove this file is in web.assets_backend.
+.o_fmcg_theme_marker {
+    --fmcg-theme: 1;
+}
+
+$fmcg-rail: #18181B;
+$fmcg-royal: #2563EB;
+$fmcg-royal-dark: #1D4ED8;
+$fmcg-royal-soft: #DBEAFE;
+$fmcg-teal: #4B8396;
+$fmcg-alabaster: #F4F4F5;
+$fmcg-ink: #18181B;
+$fmcg-ink-2: #3F3F46;
+$fmcg-ink-3: #52525B;
+$fmcg-line: rgba(24, 24, 27, 0.08);
+$fmcg-line-strong: #E4E4E7;
+$fmcg-radius: 20px;
+$fmcg-radius-ctl: 10px;
+$fmcg-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px rgba(24, 24, 27, 0.06);
+$fmcg-shadow-hover: 0 2px 4px rgba(24, 24, 27, 0.06), 0 16px 36px rgba(24, 24, 27, 0.12);
+$fmcg-shadow-pop: 0 4px 8px rgba(24, 24, 27, 0.06), 0 20px 48px rgba(24, 24, 27, 0.16);
+$fmcg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+@mixin fmcg-mesh {
+    background-color: #E8EEF5;
+    background-image:
+        radial-gradient(60% 70% at 0% 0%, #E8EEF5 0%, rgba(232, 238, 245, 0) 70%),
+        radial-gradient(55% 60% at 100% 10%, #F5F2EB 0%, rgba(245, 242, 235, 0) 70%),
+        radial-gradient(70% 70% at 60% 100%, #DCE6F2 0%, rgba(220, 230, 242, 0) 70%),
+        linear-gradient(135deg, #E8EEF5 0%, #F5F2EB 50%, #DCE6F2 100%);
+    background-attachment: fixed;
+}
+
+@mixin fmcg-surface($radius: $fmcg-radius) {
+    background-color: #FFFFFF;
+    border: 1px solid $fmcg-line;
+    border-radius: $radius;
+    box-shadow: $fmcg-shadow;
+}
+
+// =============================================================================
+// Navbar (colours/pills come from primary variables; a few finishing touches)
+// =============================================================================
+.o_web_client .o_main_navbar {
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 6px 18px rgba(24, 24, 27, 0.12);
+
+    .o_menu_brand {
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+
+    .o_menu_sections .dropdown.show.dropdown-toggle,
+    .o_menu_sections .o_nav_entry.active,
+    .o_menu_sections .dropdown-toggle.active {
+        color: #FFFFFF;
+    }
+
+    .o_navbar_apps_menu .dropdown-toggle {
+        border-radius: 999px;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.10);
+        }
+    }
+
+    .o_menu_systray .o_nav_entry,
+    .o_menu_systray .dropdown-toggle {
+        border-radius: 999px;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.10);
+        }
+    }
+}
+
+// Apps menu (Community's home menu): a white panel of app tiles.
+.o_web_client .o_navbar_apps_menu .dropdown-menu,
+.o-dropdown--menu.dropdown-menu:has(> .o_app) {
+    padding: 8px;
+    min-width: 240px;
+
+    .o_app.dropdown-item {
+        margin: 2px 0;
+        padding: 10px 14px;
+        border-radius: 12px;
+        color: $fmcg-ink;
+        font-weight: 500;
+
+        &:hover,
+        &.focus {
+            background-color: $fmcg-alabaster;
+            color: $fmcg-ink;
+        }
+    }
+}
+
+// =============================================================================
+// Action area: the cockpit's pastel mesh behind every view
+// =============================================================================
+.o_web_client {
+    > .o_action_manager {
+        @include fmcg-mesh;
+    }
+
+    // Views draw their own white backgrounds by default; let the mesh show
+    // around the white surfaces below. The cockpit keeps its own background.
+    .o_action_manager > .o_action:not(.o_fmcg_cockpit),
+    .o_action_manager > .o_view_controller,
+    .o_action_manager .o_view_controller > .o_content,
+    .o_action_manager .o_form_view,
+    .o_action_manager .o_form_view .o_form_renderer,
+    .o_action_manager .o_form_view_container,
+    .o_action_manager .o_kanban_renderer,
+    .o_action_manager .o_list_view .o_content,
+    .o_action_manager .o_pivot_view .o_content,
+    .o_action_manager .o_graph_view .o_content {
+        background-color: transparent;
+    }
+}
+
+// =============================================================================
+// Control panel: a floating white bar
+// =============================================================================
+.o_web_client .o_action_manager .o_control_panel {
+    --ControlPanel-border-bottom: 0;
+
+    margin: 12px 16px 12px;
+    padding-left: 16px;
+    padding-right: 16px;
+    @include fmcg-surface;
+
+    .o_control_panel_breadcrumbs .breadcrumb-item.active,
+    .o_last_breadcrumb_item {
+        color: $fmcg-ink;
+        font-weight: 600;
+    }
+
+    .o_searchview {
+        border-radius: $fmcg-radius-ctl;
+    }
+
+    // Discuss is a full-bleed app; keep its (empty) control panel flush.
+    &:has(+ .o-mail-Discuss) {
+        margin: 0;
+        border-width: 0 0 1px;
+        border-radius: 0;
+        box-shadow: none;
+    }
+}
+
+// =============================================================================
+// Form view: white sheet, 20px radius, soft shadow
+// =============================================================================
+.o_web_client .o_action_manager .o_form_view {
+    .o_form_sheet_bg {
+        padding-bottom: 16px;
+    }
+
+    .o_form_sheet {
+        --formView-sheet-border-radius-md: #{$fmcg-radius};
+        --formView-sheet-border-width-md: 1px;
+
+        border-color: $fmcg-line;
+        box-shadow: $fmcg-shadow;
+    }
+
+    // Lighter notebook tabs
+    .o_notebook .nav-tabs {
+        .nav-link {
+            border-top-left-radius: $fmcg-radius-ctl;
+            border-top-right-radius: $fmcg-radius-ctl;
+        }
+
+        .nav-link.active {
+            color: $fmcg-ink;
+            font-weight: 600;
+        }
+    }
+}
+
+// Status bar: rounded ends, royal-blue tint for the current stage.
+.o_web_client .o_field_statusbar > .o_statusbar_status {
+    --o-statusbar-radius: #{$fmcg-radius-ctl};
+    --o-statusbar-background-active: #{$fmcg-royal-soft};
+    --o-statusbar-border-active: #{$fmcg-royal-soft};
+
+    > .o_arrow_button.o_arrow_button_current {
+        color: $fmcg-royal-dark;
+        font-weight: 600;
+    }
+}
+
+.o_web_client .o_form_view .o_form_statusbar {
+    border-bottom-color: $fmcg-line;
+}
+
+// Smart (stat) buttons
+.o_web_client .o-form-buttonbox .oe_stat_button {
+    border-radius: $fmcg-radius-ctl;
+
+    &:hover {
+        background-color: $fmcg-alabaster;
+    }
+}
+
+// Chatter: below the sheet it becomes a second white card (its sticky top bar
+// keeps an opaque background, so scrolled messages never show through).
+// The side ("aside") chatter on wide screens keeps Odoo's own white panel.
+.o_web_client .o_action_manager .o-mail-Form-chatter:not(.o-aside) {
+    // Odoo sets width: 100%; inset it by the 16px side margins.
+    width: calc(100% - 32px);
+    margin: 0 16px 16px;
+    @include fmcg-surface;
+
+    .o-mail-Chatter-top {
+        background-color: #FFFFFF;
+        border-top-left-radius: $fmcg-radius;
+        border-top-right-radius: $fmcg-radius;
+    }
+}
+
+.o_web_client .o_action_manager .o-mail-Chatter {
+    .o-mail-Message {
+        border-radius: 14px;
+    }
+}
+
+// =============================================================================
+// List view: the table as one white rounded card
+// =============================================================================
+.o_web_client .o_action_manager .o_list_view > .o_content {
+    padding: 0 16px 16px;
+
+    > .o_list_renderer,
+    .o_renderer_with_searchpanel > .o_list_renderer {
+        @include fmcg-surface;
+        overflow: auto;
+    }
+}
+
+.o_web_client .o_list_renderer {
+    --ListRenderer-thead-bg-color: #FAFAFA;
+
+    .o_list_table {
+        thead th {
+            color: $fmcg-ink-3;
+            font-weight: 600;
+            border-bottom-color: $fmcg-line-strong;
+        }
+
+        tbody > tr.o_data_row:hover > td {
+            background-color: rgba(37, 99, 235, 0.05);
+        }
+
+        tbody > tr.o_data_row.o_data_row_selected > td,
+        tbody > tr.o_data_row.table-info > td {
+            background-color: rgba(37, 99, 235, 0.08);
+        }
+    }
+}
+
+// =============================================================================
+// Kanban: white cards, 20px radius
+// =============================================================================
+.o_web_client .o_action_manager .o_kanban_renderer {
+    --Kanban-background: transparent;
+
+    .o_kanban_record:not(.o_kanban_ghost):not(.o_kanban_quick_create) {
+        border: 1px solid $fmcg-line;
+        border-radius: $fmcg-radius;
+        box-shadow: $fmcg-shadow;
+        transition: box-shadow 220ms $fmcg-ease, transform 220ms $fmcg-ease;
+
+        &:hover {
+            box-shadow: $fmcg-shadow-hover;
+        }
+    }
+
+    // inner wrappers draw the white background; keep the corners round
+    .o_kanban_record > div:not(.o_dropdown_kanban),
+    .oe_kanban_card,
+    .oe_kanban_global_click,
+    .oe_kanban_global_click_edit {
+        border-radius: inherit;
+    }
+
+    &.o_kanban_ungrouped {
+        --KanbanRecord-margin-v: 12px;
+        --KanbanRecord-margin-h: 6px;
+
+        padding: 0 10px 16px;
+
+        // Odoo nudges the first card by 1px to collapse borders; separate
+        // rounded cards must line up instead.
+        .o_kanban_record:first-of-type {
+            margin-top: calc(var(--KanbanRecord-margin-v) * 0.5);
+        }
+    }
+
+    // Grouped (pipeline) columns: separate the stacked cards.
+    .o_kanban_group .o_kanban_record:not(.o_kanban_ghost) {
+        margin-bottom: 8px;
+    }
+
+    .o_kanban_group {
+        border-radius: $fmcg-radius;
+    }
+}
+
+// Inventory overview style dashboards (stock.picking.type kanban etc.)
+.o_web_client .o_action_manager .o_kanban_dashboard .o_kanban_record {
+    overflow: hidden;
+}
+
+// =============================================================================
+// Other views on the mesh: pivot, graph, calendar, activity
+// =============================================================================
+.o_web_client .o_action_manager {
+    .o_pivot_view > .o_content,
+    .o_graph_view > .o_content,
+    .o_calendar_view > .o_content,
+    .o_activity_view > .o_content {
+        padding: 0 16px 16px;
+    }
+
+    .o_pivot_view > .o_content .o_pivot,
+    .o_graph_view .o_graph_renderer,
+    .o_calendar_view .o_calendar_container,
+    .o_activity_view table {
+        @include fmcg-surface;
+        overflow: hidden;
+    }
+
+    .o_graph_view .o_graph_renderer,
+    .o_pivot_view > .o_content .o_pivot {
+        padding: 12px;
+    }
+}
+
+// =============================================================================
+// Buttons, badges, inputs
+// =============================================================================
+.o_web_client,
+.modal {
+    .btn {
+        border-radius: $fmcg-radius-ctl;
+        font-weight: 500;
+    }
+
+    .btn-sm {
+        border-radius: 8px;
+    }
+
+    .btn-primary {
+        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-secondary {
+        background-color: #FFFFFF;
+        border-color: $fmcg-line-strong;
+        color: $fmcg-ink;
+
+        &:hover,
+        &:focus-visible {
+            background-color: $fmcg-alabaster;
+            border-color: #D4D4D8;
+            color: $fmcg-ink;
+        }
+    }
+
+    .badge {
+        border-radius: 999px;
+        font-weight: 500;
+    }
+
+    .o_tag {
+        border-radius: 999px;
+    }
+
+    .form-control,
+    .form-select {
+        border-radius: $fmcg-radius-ctl;
+    }
+}
+
+// The navbar badge stays compact.
+.o_web_client .o_main_navbar .o_menu_systray .badge {
+    font-weight: 600;
+}
+
+// =============================================================================
+// Overlays: dialogs, dropdowns, popovers, autocomplete, datepicker, toasts
+// =============================================================================
+.modal-content {
+    border: 1px solid $fmcg-line;
+    border-radius: $fmcg-radius;
+    box-shadow: $fmcg-shadow-pop;
+    overflow: hidden;
+
+    .modal-header {
+        border-bottom-color: $fmcg-line;
+
+        .modal-title {
+            color: $fmcg-ink;
+            font-weight: 600;
+        }
+    }
+
+    .modal-footer {
+        border-top-color: $fmcg-line;
+    }
+}
+
+.o-dropdown--menu.dropdown-menu,
+.o-autocomplete--dropdown-menu.dropdown-menu,
+.o_web_client .dropdown-menu {
+    border: 1px solid $fmcg-line;
+    border-radius: 14px;
+    box-shadow: $fmcg-shadow-pop;
+
+    .dropdown-item {
+        border-radius: 8px;
+    }
+}
+
+.o_popover.popover,
+.o_datetime_picker {
+    border-radius: 14px;
+}
+
+.o_popover.popover {
+    border-color: $fmcg-line;
+    box-shadow: $fmcg-shadow-pop;
+}
+
+.o_notification_manager .o_notification {
+    border-radius: 14px;
+    box-shadow: $fmcg-shadow-pop;
+    overflow: hidden;
+}
