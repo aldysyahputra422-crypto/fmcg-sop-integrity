@@ -88,6 +88,8 @@ The suite work adds a second addon, `fmcg_backend_theme`, and extends `fmcg_sop_
 - One addon restyles every backend app (Sales, Inventory, Purchase, Accounting, Contacts and the rest) in the cockpit's visual language: palette, radii, buttons, badges, list and form chrome. It changes the look only. No model, view or menu is touched.
 - It overrides the Odoo primary SCSS variables, so **PDF reports and the customer portal pick up the brand colours and radii too. This is intentional**, to keep the suite consistent. If you do not want it on customer documents, do not install the theme.
 - **Dark mode is not supported.** Odoo 18 Community has no dark-mode toggle, so the theme ships no dark palette. If a dark bundle is enabled by other means, text contrast is not guaranteed.
+- **Dashboards** (spreadsheet list as a white panel with pill items, canvas in a rounded card) and **Discuss** (sidebar and thread as white panels, pill channel items, rounded composer; message bubbles untouched) are wrapped too, see `docs/img/suite-dashboards.png` and `suite-discuss.png`.
+- The cockpit is its own scroll container: Odoo 18 sets `overflow: hidden` on client actions, so the cockpit overrides it with a more specific selector (otherwise content below the fold and the right edge when zoomed in cannot be reached).
 - In Odoo Community the app switcher is a **dropdown** in the navbar. The Enterprise home-screen grid does not exist here, so the demo shows the dropdown.
 
 ### S&OP Calendar
@@ -136,6 +138,37 @@ PY
 ```
 
 The last line creates To-Dos for rows that are already Requested. Do not use `mode='init'` for this: that is the one-time first load below and fails on the stock quants if run again.
+
+## Live demo data (Kaggle)
+
+The demo database is filled from the Kaggle dataset **"FMCG Daily Sales Data (2022–2024)"** by
+Beata Faron (licence CC0, <https://www.kaggle.com/datasets/beatafaron/fmcg-daily-sales-data-to-2022-2024>).
+The dataset is itself **synthetic** (its author says it is "inspired by real-world scenarios"); it is
+not data of any real company.
+
+| Dataset | In Odoo |
+|---|---|
+| 2024, 12 months | the 12 months ending this month |
+| 30 SKUs, 5 categories, 14 brands | 30 storable products (internal reference = SKU), price = `price_unit` × Rp 4.000, cost = 76% of price |
+| regions PL-North / PL-Central / PL-South | Jawa Timur / Jawa Tengah / Jawa Barat |
+| channels Retail / Discount / E-commerce | customer tags General Trade / Modern Trade / E-commerce |
+| region × channel | 3 fictional customers each (27), each carrying a third of the SKUs; totals equal the dataset |
+| `delivery_days` | vendor lead time, measured by real receipts (Welford fields) |
+| category | 5 fictional vendors |
+
+Every month is replayed through the normal flows with all S&OP guards active: PO → receipt →
+vendor bill → payment, SO → delivery → invoice → payment. The last month keeps some quotations,
+undelivered orders and open invoices; two General Trade customers pay late, so their next delivery
+is held by the overdue rule for real. Projects (4, with tasks) and Discuss channels (3) are
+**generated**, not from Kaggle; the figures quoted in Discuss are computed from the seeded records.
+
+```sh
+# 1. aggregate the raw CSV (not committed) into data/kaggle/*.csv — already done in the repo
+venv/bin/python tools/kaggle_prepare.py ~/Downloads/FMCG_2022_2024.csv
+# 2. replay into the demo database (resumable, commits month by month; ~minutes on a laptop)
+echo "env['fmcg.kaggle.seed']._kaggle_seed(commit=True)" | \
+  venv/bin/python odoo/odoo-bin shell -c odoo.conf -d fmcg_dev --no-http
+```
 
 ## Problem and control
 
@@ -279,7 +312,7 @@ PY
 
 ## Known limitations
 
-- **Suite limits.** No dark mode. The Playbook kanban, the cockpit PDF and CSV buttons, the S&OP calendar and the executive report HTML were checked in a browser by the controller (screenshots in `docs/img`). The executive PDF was printed and checked; a styled sales-order PDF renders with Odoo's normal layout (the theme does not break it). The portal and login page look of the theme remain unverified, as does the theme on Settings, To-Do and Dashboards. Finance-only users do not see Incoming Receipts. The **Kunjungan** button on a partner shows only when the record is saved, the commercial partner already has a customer rank (a brand-new customer has none before its first order or invoice) and the user is in the salesman group. Copilot routing: "SOP" (as a word or a code with `/` or `-`) is checked before the other intents, so "margin sesuai SOP?" goes to the Playbook and does not reach the margin answer. "playbook" and "panduan" only win when no other topic word matches. Playbook access: read for salesman, stock user and invoicing user; edit for sales manager and accounting manager. Approvers get To-Dos (due today, shown in the activity menu) and no email. A fresh install logs one harmless traceback: the native `sale_project` demo order is stopped by the margin guard and Odoo installs that module without its demo. The guards intentionally do not skip during install, so do not install apps with demo data on the demo database before recording (or clear `ir.demo_failure` first). The CSV formula guard ignores leading whitespace before `=`, `+`, `-`, `@`.
+- **Suite limits.** No dark mode. The Playbook kanban, the cockpit PDF and CSV buttons, the S&OP calendar and the executive report HTML were checked in a browser by the controller (screenshots in `docs/img`). The executive PDF was printed and checked; a styled sales-order PDF renders with Odoo's normal layout (the theme does not break it). The portal and login page look of the theme remain unverified, as does the theme on Settings and To-Do. Finance-only users do not see Incoming Receipts. The **Kunjungan** button on a partner shows only when the record is saved, the commercial partner already has a customer rank (a brand-new customer has none before its first order or invoice) and the user is in the salesman group. Copilot routing: "SOP" (as a word or a code with `/` or `-`) is checked before the other intents, so "margin sesuai SOP?" goes to the Playbook and does not reach the margin answer. "playbook" and "panduan" only win when no other topic word matches. Playbook access: read for salesman, stock user and invoicing user; edit for sales manager and accounting manager. Approvers get To-Dos (due today, shown in the activity menu) and no email. A fresh install logs one harmless traceback: the native `sale_project` demo order is stopped by the margin guard and Odoo installs that module without its demo. The guards intentionally do not skip during install, so do not install apps with demo data on the demo database before recording (or clear `ir.demo_failure` first). The CSV formula guard ignores leading whitespace before `=`, `+`, `-`, `@`.
 - **Caps are per product, not per customer.** Per-customer forecast caps are not supported. The cap sits on the product and applies to every customer.
 - **Multi-company and multi-currency are not tuned.** The register has no multi-company record rule. Credit reads use the current company. Overdue totals sum `amount_residual` without currency conversion.
 - **Overdue list performance.** The overdue amount is computed per row, and the overdue search loads all matching invoices. This is fine at demo scale only.

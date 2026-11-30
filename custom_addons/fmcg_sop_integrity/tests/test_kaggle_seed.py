@@ -2,6 +2,8 @@ import os
 
 from odoo.tests import tagged
 
+from odoo.addons.fmcg_sop_integrity.models.kaggle_extras import PROJECTS
+
 from .common import FmcgCommon
 
 FIXTURE = os.path.join(os.path.dirname(__file__), 'data', 'kaggle_fixture')
@@ -9,6 +11,20 @@ FIXTURE = os.path.join(os.path.dirname(__file__), 'data', 'kaggle_fixture')
 
 @tagged('post_install', '-at_install')
 class TestKaggleSeed(FmcgCommon):
+
+    def setUp(self):
+        super().setUp()
+        # behave as on a database that was never seeded (all of this is rolled back)
+        self.env['ir.config_parameter'].sudo().search(
+            [('key', 'like', 'fmcg_sop_integrity.kaggle_seed_%')]).unlink()
+        self.env['res.partner'].search([('ref', '=like', 'KGL-%')]).write({'ref': False})
+        self.env['product.template'].search(
+            [('default_code', 'in', ('MI-006', 'YO-001'))]).write({'default_code': False})
+        self.env['project.project'].search(
+            [('name', 'in', [p[0] for p in PROJECTS])]).write({'name': 'old'})
+        self.env['discuss.channel'].search(
+            [('name', 'in', ('sop-mingguan', 'sales-jawa-timur', 'gudang-logistik'))]).write(
+            {'name': 'old'})
 
     def _seed(self):
         return self.env['fmcg.kaggle.seed']._kaggle_seed(data_dir=FIXTURE)
