@@ -34,7 +34,7 @@ These come from the final-fix verification run on `fmcg_dev` (2026-11-30, as `sa
 ## Suite prerequisites (added by the suite theme work)
 
 - Install and upgrade as in README "Install notes" (`-i fmcg_backend_theme`, then `-u fmcg_sop_integrity`), and load the calendar, To-Do and playbook demo records (they are `noupdate`).
-- The To-Do in Shot 5 appears when `sales.demo` requests an override during the recording. If you start from an already Requested row, run `env['fmcg.sop.exception'].sudo()._fmcg_schedule_missing_todos(); env.cr.commit()` in `odoo-bin shell` first, or the bell stays empty.
+- The To-Do in Shot 5 appears when `sales.demo` requests an override during the recording. If you start from an already Requested row, run `env['fmcg.sop.exception'].sudo()._fmcg_schedule_missing_todos(); env.cr.commit()` in `odoo-bin shell` first, or the activity icon stays empty.
 - `admin` is also a sale manager in the demo, so it gets the same To-Do. That is expected.
 - The PDF step needs `wkhtmltopdf` 0.12.6. Without it Odoo cannot render PDFs: skip that half of Shot 11 and keep the CSV.
 - The Odoo Community app switcher is a dropdown, not the Enterprise home grid. Say "menu aplikasi", not "home screen".
@@ -68,12 +68,12 @@ These come from the final-fix verification run on `fmcg_dev` (2026-11-30, as `sa
 ### Shot 5: The approver gets a To-Do (0:58 to 1:12)
 
 - **Login:** log out, log in as `salesmgr.demo`.
-- **Clicks:** Click the activity bell in the navbar. The To-Do for the request is listed. Click it to open the exception.
-- **Voice-over:** "Begitu Sales meminta override, penyetuju langsung mendapat To-Do di lonceng aktivitas. Tidak perlu email."
+- **Clicks:** Click the clock (activities) icon in the navbar. It shows a badge for the To-Do, which is due today. Click the group for the S&OP Exception Register: it opens the register list filtered to your activities. Open the row from that list.
+- **Voice-over:** "Begitu Sales meminta override, penyetuju langsung mendapat To-Do di ikon aktivitas. Tidak perlu email."
 
 ### Shot 6: Approval and segregation of duties (1:12 to 1:32)
 
-- **Clicks:** On the open exception click Approve. The row turns Approved and the order shows approved. The To-Do disappears from the bell.
+- **Clicks:** On the open exception click Approve. The row turns Approved and the order shows approved. The To-Do disappears from the activity icon.
 - **Refusal (optional, check beforehand):** Open a margin or forecast row that this user requested himself (click Request Override on an open row, then Approve). Odoo refuses with the message "Requester cannot approve their own exception". This was not clicked in a browser for this document: rehearse it, and cut it if the demo data has no suitable open row.
 - **Note:** Approving the margin row lowers Rupiah protected by Rp 16.400 (an approved override is a risk the business accepted, so it no longer counts as protected). Say so, or film Shot 13 before Shot 6.
 - **Voice-over:** "Yang menyetujui harus orang lain, bukan yang meminta. Kalau peminta mencoba menyetujui sendiri, sistem menolak. Jejaknya tersimpan di chatter."

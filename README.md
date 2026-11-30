@@ -1,6 +1,6 @@
 # FMCG S&OP Integrity Controls for Odoo 18
 
-`fmcg_sop_integrity` is an Odoo 18 Community addon that turns Sales & Operations Planning policy into controls at the moment a transaction happens. A sales order that breaks margin or forecast policy cannot be confirmed. A delivery that breaks customer credit or shelf-life terms cannot be validated. Every block is written to an Exception Register, where it is requested, approved or rejected by the right role, with segregation of duties and a full audit trail. It reuses native Odoo flows (sales, stock, purchasing, accounting, product expiry) instead of building parallel screens, and it ships with an executive cockpit, a rule-based Copilot, a connected suite theme with calendar, To-Do, playbook and report features, 171 automated tests (170 in `fmcg_sop_integrity`, 1 in `fmcg_backend_theme`) and East Java demo data.
+`fmcg_sop_integrity` is an Odoo 18 Community addon that turns Sales & Operations Planning policy into controls at the moment a transaction happens. A sales order that breaks margin or forecast policy cannot be confirmed. A delivery that breaks customer credit or shelf-life terms cannot be validated. Every block is written to an Exception Register, where it is requested, approved or rejected by the right role, with segregation of duties and a full audit trail. It reuses native Odoo flows (sales, stock, purchasing, accounting, product expiry) instead of building parallel screens, and it ships with an executive cockpit, a rule-based Copilot, a connected suite theme with calendar, To-Do, playbook and report features, 175 automated tests (174 in `fmcg_sop_integrity`, 1 in `fmcg_backend_theme`) and East Java demo data.
 
 ## Cockpit & Copilot
 
@@ -79,7 +79,6 @@ The suite work adds a second addon, `fmcg_backend_theme`, and extends `fmcg_sop_
 ![S&OP Playbook](docs/img/suite-playbook.png)
 ![Executive report](docs/img/suite-report.png)
 
-(Screenshots are captured separately and may be missing from a fresh checkout.)
 
 **Odoo Knowledge and Appointments are Enterprise-only.** They are not available in Community. The S&OP Playbook and the Kunjungan Distributor calendar below are native Community replacements built on `calendar`, `mail` and plain models, not copies of those apps.
 
@@ -123,7 +122,19 @@ venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -i fmcg_backend_theme --s
 venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -u fmcg_sop_integrity --stop-after-init
 ```
 
-Demo data is `noupdate`, so on an existing database `-u` does not load the new calendar, To-Do and playbook demo records. Load them with `convert_xml_import` in `odoo-bin shell` (the same approach as "Loading the demo data" below), and run `env['fmcg.sop.exception'].sudo()._fmcg_schedule_missing_todos(); env.cr.commit()` to create To-Dos for rows that are already Requested.
+Demo data is `noupdate`, so on an existing database `-u` does not load the new calendar, To-Do and playbook demo records. Load only the missing ones with `convert_file` in `mode='update'` (verified on `fmcg_dev`: with `noupdate=True` it skips every record whose XML id already exists and skips every `<function>` tag, so stock is not moved and invoices are not posted twice; a second run changes nothing, and a deleted demo record is recreated alone):
+
+```sh
+cd /Users/mac/projects/fmcg-erp && cat <<'PY' | venv/bin/python odoo/odoo-bin shell -c odoo.conf -d fmcg_dev --no-http
+from odoo.tools.convert import convert_file
+for f in ('data/demo_fmcg.xml', 'data/demo_playbook.xml'):
+    convert_file(env, 'fmcg_sop_integrity', f, {}, mode='update', noupdate=True, kind='demo')
+env['fmcg.sop.exception'].sudo()._fmcg_schedule_missing_todos()
+env.cr.commit()
+PY
+```
+
+The last line creates To-Dos for rows that are already Requested. Do not use `mode='init'` for this: that is the one-time first load below and fails on the stock quants if run again.
 
 ## Problem and control
 
@@ -232,13 +243,13 @@ Install into a new database:
 venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -i fmcg_sop_integrity --stop-after-init
 ```
 
-Run the test suite (170 tests in `fmcg_sop_integrity`; add `fmcg_backend_theme` and its tag for its 1 test):
+Run the test suite (174 tests in `fmcg_sop_integrity`; add `fmcg_backend_theme` and its tag for its 1 test):
 
 ```sh
 venv/bin/python odoo/odoo-bin -c odoo.conf -d fmcg_dev -u fmcg_sop_integrity --test-tags /fmcg_sop_integrity --http-port 8070 --stop-after-init
 ```
 
-Expected summary: `0 failed, 0 error(s) of 170 tests` for `/fmcg_sop_integrity` (the exact number printed also counts tests of modules loaded in the same run).
+Expected summary: `0 failed, 0 error(s) of 174 tests` for `/fmcg_sop_integrity` (the exact number printed also counts tests of modules loaded in the same run).
 
 **Loading the demo data.**
 - A database created with demo data loads the demo file through the manifest's `demo` key on install. This path is not tested on a fresh install (see limitations).
@@ -263,11 +274,11 @@ PY
 - **Sudo, read-only where it matters.** Warehouse users cannot read invoices or receivables, so the holds read them with `sudo()`. Register writes also run under `sudo()`, but only after explicit permission checks on the requester, the approver and the document.
 - **Timezone.** Month boundaries and "today" use the user's timezone (Asia/Jakarta in the demo), converted to UTC for stored datetimes.
 - **Lead time.** Each receipt is one sample. The mean and variance are updated with Welford's method, and the vendor's native `delay` is set to the mean rounded half up. Receipts of a vendor return are excluded.
-- **Tests.** 170 tests (plus 1 in `fmcg_backend_theme`) (`TransactionCase` and HTTP asset checks) cover every rule, the register, the approval rules, the views, the cockpit and Copilot engines, the safety-stock math and the demo generator. Blocked actions are asserted with a helper that keeps the register row visible.
+- **Tests.** 174 tests in `fmcg_sop_integrity` and 1 in `fmcg_backend_theme` (`TransactionCase` and HTTP asset checks) cover every rule, the register, the approval rules, the views, the cockpit and Copilot engines, the safety-stock math and the demo generator. Blocked actions are asserted with a helper that keeps the register row visible.
 
 ## Known limitations
 
-- **Suite limits.** No dark mode. The theme was not visually checked on Settings, Calendar, To-Do and Dashboards. Playbook kanban and form and the cockpit PDF/CSV buttons were not checked in a browser. Finance-only users do not see Incoming Receipts. Any question containing the word "SOP" goes to the Playbook, so "margin sesuai SOP?" does not reach the margin answer. Approvers get To-Dos in the bell only (no email). A fresh install logs one harmless traceback: the native `sale_project` demo order is stopped by the margin guard and Odoo installs that module without its demo. The CSV formula guard ignores leading whitespace before `=`, `+`, `-`, `@`.
+- **Suite limits.** No dark mode. The Playbook kanban, the cockpit PDF and CSV buttons, the S&OP calendar and the executive report HTML were checked in a browser by the controller (screenshots in `docs/img`). The real PDF (wkhtmltopdf is not installed) and the PDF and portal look of the theme (brand colours reach customer PDFs, the portal and the login page) remain unverified, as does the theme on Settings, To-Do and Dashboards. Finance-only users do not see Incoming Receipts. The **Kunjungan** button on a partner shows only when the record is saved, the commercial partner already has a customer rank (a brand-new customer has none before its first order or invoice) and the user is in the salesman group. Copilot routing: "SOP" (as a word or a code with `/` or `-`) is checked before the other intents, so "margin sesuai SOP?" goes to the Playbook and does not reach the margin answer. "playbook" and "panduan" only win when no other topic word matches. Playbook access: read for salesman, stock user and invoicing user; edit for sales manager and accounting manager. Approvers get To-Dos (due today, shown in the activity menu) and no email. A fresh install logs one harmless traceback: the native `sale_project` demo order is stopped by the margin guard and Odoo installs that module without its demo. The guards intentionally do not skip during install, so do not install apps with demo data on the demo database before recording (or clear `ir.demo_failure` first). The CSV formula guard ignores leading whitespace before `=`, `+`, `-`, `@`.
 - **Caps are per product, not per customer.** Per-customer forecast caps are not supported. The cap sits on the product and applies to every customer.
 - **Multi-company and multi-currency are not tuned.** The register has no multi-company record rule. Credit reads use the current company. Overdue totals sum `amount_residual` without currency conversion.
 - **Overdue list performance.** The overdue amount is computed per row, and the overdue search loads all matching invoices. This is fine at demo scale only.

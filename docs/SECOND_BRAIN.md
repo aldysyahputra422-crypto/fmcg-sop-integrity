@@ -18,7 +18,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 | Browser UAT (UI-01 to UI-06 in `docs/UAT_TEST_CASES.md`) | Not done |
 | Verified research citations (DOI/URL) | Done: 8 sources in `docs/RESEARCH_FOUNDATION.md` (4 on 2026-11-29, 4 on 2026-11-30) |
 | Cockpit and Copilot plan (`feat/cockpit-copilot`) | Tasks 1-7 done 2026-11-29/30: money and safety-stock engines, Bento cockpit, rule-based Copilot, demo history and calendar navigation, research/demo script/README. 118 tests green. **Not pushed** |
-| Suite theme and connected apps plan (`feat/suite-theme`, `docs/plans/SUITE_PLAN.md`) | Tasks 1-6 done 2026-11-30: `fmcg_backend_theme` (T1, `c58b9a4`), S&OP Calendar and Kunjungan Distributor (T2, `7d4d183`), approver To-Do flow (T3, `e3a6390`), S&OP Playbook (T4, `20210b3`), cockpit PDF/CSV (T5, `ffde647`), docs (T6). Each task reviewed. 170 tests in `fmcg_sop_integrity` plus 1 in `fmcg_backend_theme`. **Not pushed.** Real PDF rendering unchecked until wkhtmltopdf is installed |
+| Suite theme and connected apps plan (`feat/suite-theme`, `docs/plans/SUITE_PLAN.md`) | Tasks 1-6 done 2026-11-30: `fmcg_backend_theme` (T1, `c58b9a4`), S&OP Calendar and Kunjungan Distributor (T2, `7d4d183`), approver To-Do flow (T3, `e3a6390`), S&OP Playbook (T4, `20210b3`), cockpit PDF/CSV (T5, `ffde647`), docs (T6). Each task reviewed. 174 tests in `fmcg_sop_integrity` plus 1 in `fmcg_backend_theme`. **Not pushed.** Real PDF rendering unchecked until wkhtmltopdf is installed |
 
 ## Environment facts
 
@@ -121,7 +121,7 @@ Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT d
 ## Known limitations (suite work, 2026-11-30)
 
 - Dark mode unsupported; theme not visually checked on Settings, Calendar, To-Do, Dashboards; shared `.btn`/`.badge` rules are not shielded from the cockpit; `:has()` is used in the apps menu; one 448-line SCSS.
-- Playbook kanban/form and the cockpit PDF/CSV buttons not checked in a browser; PDF layout unverified until wkhtmltopdf is installed; no page-break rules.
+- Playbook kanban, cockpit PDF/CSV buttons, S&OP calendar and the executive report HTML were checked in a browser by the controller (docs/img); the real PDF (wkhtmltopdf) and the PDF/portal look of the theme stay unverified; no page-break rules.
 - "panduan <other keyword>" routes elsewhere; `SOP_RE` excludes only `SOP/` or `SOP-` plus digit; articles read with `sudo()`.
 - `_fmcg_schedule_missing_todos` may re-create To-Dos for requested rows whose document is closed; confirm/`_action_done` hooks are only partly tested; no inactive or portal exclusion tests.
 - CSV formula guard ignores leading whitespace; old-export unlink and new create are not atomic; includes all register states in the period; `period` not validated.
@@ -137,5 +137,5 @@ Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT d
 6. Record the demo from `docs/DEMO_SCRIPT.md`; browser-check the segregation-of-duties refusal and calendar buttons.
 7. Optional: final-review minors 10–19 (see README known limitations).
 8. Install wkhtmltopdf 0.12.6 (needs user OK for the download and the installer), then check the cockpit PDF and a sales order PDF with the theme.
-9. Capture `docs/img/suite-*.png` (sales form, calendar, playbook, report) and re-record the demo from `docs/DEMO_SCRIPT.md`.
+9. Re-record the demo from `docs/DEMO_SCRIPT.md` (the `docs/img/suite-*.png` screenshots are already captured).
 10. Push `feat/suite-theme` (stacked on `feat/cockpit-copilot`) after the user confirms.
