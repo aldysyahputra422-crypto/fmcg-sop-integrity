@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="fmcg_sop_integrity.Copilot">
+        <section class="o_fmcg_copilot" id="o_fmcg_copilot_panel" aria-label="S&amp;OP Copilot"
+                 t-on-keydown="onPanelKeydown">
+
+            <!-- Frosted header floats over the scrolling conversation -->
+            <header class="o_fmcg_cp_header">
+                <span class="o_fmcg_cp_avatar" aria-hidden="true">SC</span>
+                <div class="o_fmcg_cp_who">
+                    <h2 class="o_fmcg_cp_title">S&amp;OP Copilot</h2>
+                    <div class="o_fmcg_cp_status">
+                        <span class="o_fmcg_cp_dot" aria-hidden="true"/>Live data · Odoo
+                    </div>
+                </div>
+                <button t-if="props.onClose" type="button" class="o_fmcg_cp_close"
+                        aria-label="Hide S&amp;OP Copilot" title="Hide"
+                        t-on-click="() => props.onClose()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </header>
+
+            <!-- Conversation -->
+            <div class="o_fmcg_cp_log" t-ref="log" role="log" aria-live="polite"
+                 aria-relevant="additions" aria-label="Conversation">
+                <t t-foreach="rows" t-as="row" t-key="row.key">
+                    <div t-if="row.type === 'stamp'" class="o_fmcg_cp_stamp" t-esc="row.label"/>
+
+                    <div t-elif="row.type === 'typing'" class="o_fmcg_cp_row is-in is-tail"
+                         t-att-class="{ 'is-first': row.first }">
+                        <div class="o_fmcg_cp_bubble o_fmcg_cp_typing" role="status" aria-label="S&amp;OP Copilot is typing">
+                            <span/><span/><span/>
+                        </div>
+                    </div>
+
+                    <div t-else="" class="o_fmcg_cp_row"
+                         t-att-class="{
+                            'is-in': row.msg.side === 'in',
+                            'is-out': row.msg.side === 'out',
+                            'is-first': row.first,
+                            'is-tail': row.tail,
+                         }">
+                        <div class="o_fmcg_cp_bubble" t-att-class="{ 'is-error': row.msg.error }">
+                            <t t-foreach="row.msg.lines" t-as="line" t-key="line_index">
+                                <div class="o_fmcg_cp_line"
+                                     t-att-class="{ 'is-headline': row.headline and line_index === 0, 'is-blank': !line.trim() }"
+                                     t-esc="line"/>
+                            </t>
+                        </div>
+                        <div t-if="row.msg.links.length" class="o_fmcg_cp_chips">
+                            <t t-foreach="row.msg.links" t-as="link" t-key="link_index">
+                                <button type="button" class="o_fmcg_cp_chip"
+                                        t-att-aria-label="'Open ' + link.label"
+                                        t-on-click="() => this.openLink(link)">
+                                    <span aria-hidden="true">↗</span> <t t-esc="link.label"/>
+                                </button>
+                            </t>
+                        </div>
+                        <div t-if="row.delivered" class="o_fmcg_cp_receipt">Delivered</div>
+                    </div>
+                </t>
+            </div>
+
+            <!-- Composer: quick asks + input -->
+            <footer class="o_fmcg_cp_composer">
+                <div t-if="state.quickAsks.length" class="o_fmcg_cp_quick" role="group" aria-label="Quick questions">
+                    <t t-foreach="state.quickAsks" t-as="ask" t-key="ask_index">
+                        <button type="button" class="o_fmcg_cp_pill" t-att-disabled="state.waiting"
+                                t-att-aria-label="'Ask: ' + ask" t-on-click="() => this.send(ask)"
+                                t-esc="ask"/>
+                    </t>
+                </div>
+                <div class="o_fmcg_cp_field">
+                    <input type="text" class="o_fmcg_cp_input" t-ref="input" t-model="state.text"
+                           t-att-maxlength="maxLength" t-att-disabled="state.waiting"
+                           placeholder="Tanya S&amp;OP Copilot…" aria-label="Message to S&amp;OP Copilot"
+                           autocomplete="off" t-on-keydown="onKeydown"/>
+                    <button type="button" class="o_fmcg_cp_send" t-att-disabled="!canSend"
+                            aria-label="Send message" t-on-click="() => this.send()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>
+                        </svg>
+                    </button>
+                </div>
+            </footer>
+        </section>
+    </t>
+
+</templates>

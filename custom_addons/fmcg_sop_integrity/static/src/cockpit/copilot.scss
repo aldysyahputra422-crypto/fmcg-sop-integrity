@@ -1,0 +1,447 @@
+// S&OP Copilot — iMessage-style conversation panel inside the cockpit.
+// Everything is scoped under .o_fmcg_cockpit .o_fmcg_copilot; keyframes are prefixed.
+
+.o_fmcg_cockpit .o_fmcg_copilot {
+    --cp-blue: #007AFF;
+    --cp-grey: #E9E9EB;
+    --cp-ink: #1C1C1E;
+    --cp-muted: #8E8E93;
+    --cp-hairline: rgba(60, 60, 67, 0.14);
+    --cp-paper: #FFFFFF;
+    --cp-header-h: 68px;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: var(--fmcg-radius, 24px);
+    background: var(--cp-paper);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 18px 48px rgba(24, 24, 27, 0.12);
+    color: var(--cp-ink);
+    font-variant-numeric: normal;
+
+    button {
+        cursor: pointer;
+    }
+
+    button:focus-visible,
+    .o_fmcg_cp_input:focus-visible {
+        outline: 2px solid var(--cp-blue);
+        outline-offset: 2px;
+    }
+
+    // ---- frosted header ----------------------------------------------------------------
+
+    .o_fmcg_cp_header {
+        position: absolute;
+        z-index: 2;
+        inset: 0 0 auto 0;
+        height: var(--cp-header-h);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 14px 0 16px;
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        border-bottom: 1px solid var(--cp-hairline);
+    }
+
+    .o_fmcg_cp_avatar {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        background: linear-gradient(145deg, #5AA9FF 0%, #2563EB 55%, #4B8396 100%);
+        color: #FFFFFF;
+        font-size: 0.9rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+
+    .o_fmcg_cp_who {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .o_fmcg_cp_title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--cp-ink);
+    }
+
+    .o_fmcg_cp_status {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 2px;
+        font-size: 0.78rem;
+        color: var(--cp-muted);
+    }
+
+    .o_fmcg_cp_dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #34C759;
+        box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18);
+    }
+
+    .o_fmcg_cp_close {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(118, 118, 128, 0.12);
+        color: #3C3C43;
+        transition: background-color 180ms ease;
+
+        svg {
+            width: 15px;
+            height: 15px;
+        }
+
+        &:hover {
+            background: rgba(118, 118, 128, 0.2);
+        }
+    }
+
+    // ---- conversation ------------------------------------------------------------------
+
+    .o_fmcg_cp_log {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-x: hidden; // the tail mask pokes past the side padding
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: calc(var(--cp-header-h) + 8px) 16px 12px;
+        scroll-behavior: smooth;
+        scrollbar-width: thin;
+    }
+
+    .o_fmcg_cp_stamp {
+        margin: 10px 0 8px;
+        text-align: center;
+        font-size: 0.72rem;
+        font-weight: 500;
+        color: var(--cp-muted);
+    }
+
+    .o_fmcg_cp_row {
+        display: flex;
+        flex-direction: column;
+        margin-top: 2px;
+
+        &.is-first {
+            margin-top: 10px;
+        }
+
+        &.is-in {
+            align-items: flex-start;
+        }
+
+        &.is-out {
+            align-items: flex-end;
+        }
+    }
+
+    .o_fmcg_cp_bubble {
+        position: relative;
+        z-index: 0; // own stacking context: the tail sits behind the text, above the page
+        max-width: 78%;
+        padding: 8px 13px 9px;
+        border-radius: 18px;
+        font-size: 0.875rem;
+        line-height: 1.38;
+        overflow-wrap: anywhere;
+        animation: o_fmcg_cp_pop 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .is-out .o_fmcg_cp_bubble {
+        background: var(--cp-blue);
+        color: #FFFFFF;
+    }
+
+    .is-in .o_fmcg_cp_bubble {
+        background: var(--cp-grey);
+        color: var(--cp-ink);
+        transform-origin: bottom left;
+    }
+
+    .is-out .o_fmcg_cp_bubble {
+        transform-origin: bottom right;
+    }
+
+    .o_fmcg_cp_bubble.is-error {
+        color: #3C3C43;
+    }
+
+    // Classic tail: a coloured curl plus a paper-coloured mask that carves it.
+    .is-tail .o_fmcg_cp_bubble::before,
+    .is-tail .o_fmcg_cp_bubble::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        bottom: 0;
+        height: 20px;
+    }
+
+    .is-out.is-tail .o_fmcg_cp_bubble {
+        &::before {
+            right: -7px;
+            width: 20px;
+            background: var(--cp-blue);
+            border-bottom-left-radius: 16px 14px;
+        }
+
+        &::after {
+            right: -10px; // stays inside the log's 16px side padding
+            width: 10px;
+            background: var(--cp-paper);
+            border-bottom-left-radius: 10px;
+        }
+    }
+
+    .is-in.is-tail .o_fmcg_cp_bubble {
+        &::before {
+            left: -7px;
+            width: 20px;
+            background: var(--cp-grey);
+            border-bottom-right-radius: 16px 14px;
+        }
+
+        &::after {
+            left: -10px; // stays inside the log's 16px side padding
+            width: 10px;
+            background: var(--cp-paper);
+            border-bottom-right-radius: 10px;
+        }
+    }
+
+    .o_fmcg_cp_line {
+        white-space: pre-wrap;
+
+        &.is-headline {
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        &.is-blank {
+            height: 0.5em;
+        }
+    }
+
+    .o_fmcg_cp_receipt {
+        margin: 3px 4px 0 0;
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--cp-muted);
+    }
+
+    // ---- link chips under an answer ------------------------------------------------------
+
+    .o_fmcg_cp_chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-width: 92%;
+        margin: 6px 0 2px 4px;
+    }
+
+    .o_fmcg_cp_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+        padding: 4px 10px;
+        border: 1px solid rgba(0, 122, 255, 0.28);
+        border-radius: 999px;
+        background: rgba(0, 122, 255, 0.06);
+        color: var(--cp-blue);
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: background-color 160ms ease, border-color 160ms ease;
+
+        &:hover {
+            background: rgba(0, 122, 255, 0.12);
+            border-color: rgba(0, 122, 255, 0.45);
+        }
+    }
+
+    // ---- typing indicator ------------------------------------------------------------------
+
+    .o_fmcg_cp_typing {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 12px 14px;
+
+        span {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #8E8E93;
+            opacity: 0.4;
+            animation: o_fmcg_cp_dot 1.2s infinite ease-in-out;
+
+            &:nth-child(2) {
+                animation-delay: 0.15s;
+            }
+
+            &:nth-child(3) {
+                animation-delay: 0.3s;
+            }
+        }
+    }
+
+    // ---- composer ----------------------------------------------------------------------
+
+    .o_fmcg_cp_composer {
+        flex: none;
+        padding: 8px 12px 12px;
+        border-top: 1px solid var(--cp-hairline);
+        background: rgba(255, 255, 255, 0.92);
+    }
+
+    .o_fmcg_cp_quick {
+        display: flex;
+        gap: 6px;
+        margin: 0 -12px 8px;
+        padding: 2px 12px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        // Soft fade at the edges hints that the row scrolls sideways.
+        mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .o_fmcg_cp_pill {
+        flex: none;
+        padding: 6px 12px;
+        border: 1px solid rgba(0, 122, 255, 0.3);
+        border-radius: 999px;
+        background: #FFFFFF;
+        color: var(--cp-blue);
+        font-size: 0.78rem;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 160ms ease, opacity 160ms ease;
+
+        &:hover:not(:disabled) {
+            background: rgba(0, 122, 255, 0.08);
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+    }
+
+    .o_fmcg_cp_field {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .o_fmcg_cp_input {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 38px;
+        padding: 0 44px 0 14px;
+        border: 1px solid #C7C7CC;
+        border-radius: 999px;
+        background: #FFFFFF;
+        color: var(--cp-ink);
+        font: inherit;
+        font-size: 0.875rem;
+        transition: border-color 160ms ease;
+
+        &::placeholder {
+            color: #A1A1A6;
+        }
+
+        &:focus {
+            border-color: rgba(0, 122, 255, 0.6);
+            outline: none;
+        }
+
+        &:disabled {
+            background: #F2F2F7;
+        }
+    }
+
+    .o_fmcg_cp_send {
+        position: absolute;
+        right: 4px;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: var(--cp-blue);
+        color: #FFFFFF;
+        transition: background-color 160ms ease, transform 160ms ease;
+
+        svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        &:hover:not(:disabled) {
+            transform: scale(1.06);
+        }
+
+        &:disabled {
+            background: #C7C7CC;
+            cursor: default;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .o_fmcg_cp_log {
+            scroll-behavior: auto;
+        }
+
+        .o_fmcg_cp_bubble {
+            animation: none;
+        }
+
+        // Static dots: still reads as "typing" without motion.
+        .o_fmcg_cp_typing span {
+            animation: none;
+            opacity: 0.6;
+        }
+    }
+}
+
+@keyframes o_fmcg_cp_dot {
+    0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+    30% { opacity: 0.9; transform: translateY(-3px); }
+}
+
+@keyframes o_fmcg_cp_pop {
+    from { opacity: 0; transform: scale(0.96) translateY(4px); }
+    to { opacity: 1; transform: none; }
+}

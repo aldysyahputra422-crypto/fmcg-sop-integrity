@@ -16,7 +16,8 @@ Living log for any agent/model picking this up. Newest first inside each section
 | Test suite | `0 failed, 0 error(s) of 68 tests` (run on `e830208`) |
 | Push to GitHub | Pending: user must confirm repo name and visibility |
 | Browser UAT (UI-01 to UI-06 in `docs/UAT_TEST_CASES.md`) | Not done |
-| Verified research citations (DOI/URL) | Not done. No citation is verified; README says so |
+| Verified research citations (DOI/URL) | Done: 8 sources in `docs/RESEARCH_FOUNDATION.md` (4 on 2026-11-29, 4 on 2026-11-30) |
+| Cockpit and Copilot plan (`feat/cockpit-copilot`) | Tasks 1-7 done 2026-11-29/30: money and safety-stock engines, Bento cockpit, rule-based Copilot, demo history and calendar navigation, research/demo script/README. 118 tests green. **Not pushed** |
 
 ## Environment facts
 
@@ -49,6 +50,13 @@ Living log for any agent/model picking this up. Newest first inside each section
 - 2026-11-29 — Segregation of duties also refuses the user whose action created the row (`create_uid`). `is_sop_manager_approved` and `fmcg_credit_released` are writable only under `sudo()`, i.e. only via the register approval path. Managers can no longer tick the flag directly (final review finding 9).
 - 2026-11-29 — Demo users with simple passwords (`demo`) are local demo data only (final review finding 7).
 - 2026-11-29 — Final-review minors 10–19 (raw partner key on sale rules, timezone source, menu groups, empty decision note, threshold refresh, no next step in messages, missing-lot shelf-life row, raw rule key, test tags) are NOT fixed. Listed as known limitations in README.
+- 2026-11-29 — Cockpit/Copilot: Copilot is a **rule-based** intent engine (user chose option A over an LLM). It is never called AI. Answers are plain text lines (rendered with `t-esc`, no HTML), each a fixed ORM query.
+- 2026-11-29 — Cockpit and Copilot aggregates read with `sudo()`, read-only, so sales users can open the cockpit.
+- 2026-11-29 — **Rupiah protected** = margin gap vs the 8% floor (`max(0, 0.08 x untaxed - margin)`) + forecast excess at cost + credit exposure held at SO price + shelf-life avoided at cost. **Working capital at risk** (now) = overdue receivables + near-expiry (30 days) stock at cost. Not a cash conversion cycle.
+- 2026-11-29 — Safety stock `SS = z*sqrt(L*sigma_d^2 + dbar^2*sigma_L^2)`, `ROP = dbar*L + SS`; 84-day zero-filled demand window; `z` = 1.65 in `ir.config_parameter fmcg_sop_integrity.service_level_z`. Recommendation only: "Apply to reorder rule" is an explicit stock-manager button.
+- 2026-11-30 — Calendar has previous/next month buttons (`cockpit_data(period, calendar_month='YYYY-MM')`); default is the current month, which was empty on the generation day.
+- 2026-11-30 — Demo history generator (`_demo_generate_history`) is idempotent per database; dates are relative to the generation day (Asia/Jakarta). Test count: 118.
+- 2026-11-30 — Research for the engines: Eppen & Martin 1988, Chopra et al. 2004 (safety stock), Hansen et al. 2023 (perishables with lead-time uncertainty, FEFO), Grosse-Ruyken et al. 2011 (cash conversion cycle). Each opened on its publisher page.
 - 2026-11-29 — Process: audit on Opus merged into the final whole-branch review (one review, one fix wave). Docs written separately.
 
 ## Verified Odoo 18 facts (from local source and fmcg_dev)
@@ -89,7 +97,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 
 ## Research references
 
-Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT doi:10.55826/jtmit.v4iI.414 (25% distributor / 11% retailer, organic veg case); Al-khazan & Mansur 2026 JTMIT doi:10.55826/jtmit.v5i4.1980 (5.175 cumulative ratio, hypothetical simulation); Ghania et al. 2026 Simetris doi:10.24176/simet.v17i1.16723 (494 of 1,081 articles, 2020-2025, F-AHP); Zahira & Setyawan 2025 JITI Untar doi:10.24912/jitiuntar.v13i3.37281 (total cost -71%, expiration cost -100%, 7 products/12 months). Reddit practitioner claims: not cited. See README References.
+Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT doi:10.55826/jtmit.v4iI.414 (25% distributor / 11% retailer, organic veg case); Al-khazan & Mansur 2026 JTMIT doi:10.55826/jtmit.v5i4.1980 (5.175 cumulative ratio, hypothetical simulation); Ghania et al. 2026 Simetris doi:10.24176/simet.v17i1.16723 (494 of 1,081 articles, 2020-2025, F-AHP); Zahira & Setyawan 2025 JITI Untar doi:10.24912/jitiuntar.v13i3.37281 (total cost -71%, expiration cost -100%, 7 products/12 months). Added 2026-11-30 (publisher pages opened): Eppen & Martin 1988 Management Science doi:10.1287/mnsc.34.11.1380; Chopra, Reinhardt & Dada 2004 Decision Sciences doi:10.1111/j.1540-5414.2004.02332.x; Hansen, Transchel & Friedrich 2023 EJOR doi:10.1016/j.ejor.2022.11.041; Grosse-Ruyken, Wagner & Jönke 2011 IJSOM doi:10.1504/IJSOM.2011.041987 (page range not verified; Chopra, Hansen and Grosse-Ruyken DOIs also checked on Crossref). Reddit practitioner claims: not cited. See `docs/RESEARCH_FOUNDATION.md`.
 
 ## Next steps
 
@@ -98,5 +106,5 @@ Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT d
 3. Fresh-DB check: install with demo data, and check invoice posting on a fresh DB (chart of accounts load order, untested).
 4. Add `Form()`-based server tests for the partner, SO and picking forms (final review objection 3: `get_views` does not run onchange or compute).
 5. Set the salesperson on demo orders (or in the demo file) so `sales.demo` can request on them.
-6. Verified citations (DOI/URL) only, if the user supplies sources.
+6. Record the demo from `docs/DEMO_SCRIPT.md`; browser-check the segregation-of-duties refusal and calendar buttons.
 7. Optional: final-review minors 10–19 (see README known limitations).

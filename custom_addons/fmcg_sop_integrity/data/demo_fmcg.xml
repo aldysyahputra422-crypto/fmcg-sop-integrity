@@ -116,19 +116,19 @@
         <field name="partner_id" ref="demo_vendor_kud"/>
         <field name="product_tmpl_id" model="product.template" search="[('name','=','Chilled Yogurt 150 g')]"/>
         <field name="price">5500</field>
-        <field name="delay">7</field>
-        <field name="fmcg_delivery_count">4</field>
-        <field name="fmcg_actual_lead_time">6.5</field>
-        <field name="fmcg_lead_time_variance">2.25</field>
+        <field name="delay">8</field>
+        <field name="fmcg_delivery_count">5</field>
+        <field name="fmcg_actual_lead_time">8.2</field>
+        <field name="fmcg_lead_time_variance">6.76</field>
     </record>
     <record id="demo_seller_kemasan_icecream" model="product.supplierinfo">
         <field name="partner_id" ref="demo_vendor_kemasan"/>
         <field name="product_tmpl_id" model="product.template" search="[('name','=','Ice Cream Cup 100 ml')]"/>
         <field name="price">4000</field>
-        <field name="delay">7</field>
-        <field name="fmcg_delivery_count">4</field>
-        <field name="fmcg_actual_lead_time">6.5</field>
-        <field name="fmcg_lead_time_variance">2.25</field>
+        <field name="delay">4</field>
+        <field name="fmcg_delivery_count">6</field>
+        <field name="fmcg_actual_lead_time">4.1</field>
+        <field name="fmcg_lead_time_variance">0.49</field>
     </record>
 
     <!-- ============ Customers ============ -->
@@ -157,6 +157,17 @@
         <field name="name">UD Grosir Arjuna Malang</field>
         <field name="is_company" eval="True"/>
         <field name="city">Malang</field>
+        <field name="state_id" ref="base.state_id_ji"/>
+        <field name="country_id" ref="base.id"/>
+        <field name="tz">Asia/Jakarta</field>
+        <field name="category_id" eval="[Command.set([ref('demo_tag_general_trade')])]"/>
+        <field name="fmcg_min_shelf_life_days">7</field>
+    </record>
+    <record id="demo_customer_sumber_rejeki" model="res.partner">
+        <field name="user_id" ref="demo_user_sales"/>
+        <field name="name">Toko Sumber Rejeki Kediri</field>
+        <field name="is_company" eval="True"/>
+        <field name="city">Kediri</field>
         <field name="state_id" ref="base.state_id_ji"/>
         <field name="country_id" ref="base.id"/>
         <field name="tz">Asia/Jakarta</field>
@@ -285,4 +296,7 @@
     <function model="stock.picking" name="action_assign">
         <value eval="[ref('demo_delivery_near_expiry'), ref('demo_delivery_overdue')]"/>
     </function>
+
+    <!-- ============ Demo history: weekly deliveries, receipts, expiry, override request ============ -->
+    <function model="fmcg.sop.exception" name="_demo_generate_history"/>
 </odoo>

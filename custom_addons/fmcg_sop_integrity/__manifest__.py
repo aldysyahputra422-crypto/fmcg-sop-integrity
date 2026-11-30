@@ -1,6 +1,6 @@
 {
     'name': 'FMCG S&OP Integrity Controls',
-    'version': '18.0.1.0.0',
+    'version': '18.0.1.1.0',
     'category': 'Sales/Sales',
     'summary': 'Preventive controls and exception register for FMCG sales, stock and purchasing',
     'license': 'LGPL-3',
@@ -13,8 +13,14 @@
         'data/ir_sequence.xml',
         'views/sop_exception_views.xml',
         'views/native_views.xml',
+        'views/cockpit_action.xml',
         'views/menu.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'fmcg_sop_integrity/static/src/cockpit/**/*',
+        ],
+    },
     'demo': [
         'data/demo_fmcg.xml',
     ],

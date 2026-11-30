@@ -1,0 +1,1140 @@
+// S&OP Control Cockpit — everything is scoped under .o_fmcg_cockpit.
+// Palette and radii come from the project's global constraints.
+
+.o_fmcg_cockpit {
+    --fmcg-rail: #18181B;
+    --fmcg-royal: #2563EB;
+    --fmcg-teal: #4B8396;
+    --fmcg-obsidian: #141414;
+    --fmcg-canary: #FDE047;
+    --fmcg-alabaster: #F4F4F5;
+    --fmcg-white: #FFFFFF;
+    --fmcg-ink: #18181B;
+    --fmcg-ink-2: #52525B;
+    --fmcg-ink-3: #A1A1AA;
+    --fmcg-line: rgba(24, 24, 27, 0.08);
+    --fmcg-glass: rgba(255, 255, 255, 0.55);
+    --fmcg-glass-strong: rgba(255, 255, 255, 0.78);
+    --fmcg-green: #16A34A;
+    --fmcg-green-bg: #DCFCE7;
+    --fmcg-red: #DC2626;
+    --fmcg-red-bg: #FEE2E2;
+    --fmcg-radius: 24px;
+    --fmcg-radius-sm: 16px;
+    --fmcg-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px rgba(24, 24, 27, 0.06);
+    --fmcg-shadow-hover: 0 2px 4px rgba(24, 24, 27, 0.06), 0 16px 36px rgba(24, 24, 27, 0.12);
+    --fmcg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --fmcg-dur: 220ms;
+
+    height: 100%;
+    overflow: auto;
+    color: var(--fmcg-ink);
+    background-color: #E8EEF5;
+    background-image:
+        radial-gradient(60% 70% at 0% 0%, #E8EEF5 0%, rgba(232, 238, 245, 0) 70%),
+        radial-gradient(55% 60% at 100% 10%, #F5F2EB 0%, rgba(245, 242, 235, 0) 70%),
+        radial-gradient(70% 70% at 60% 100%, #DCE6F2 0%, rgba(220, 230, 242, 0) 70%),
+        linear-gradient(135deg, #E8EEF5 0%, #F5F2EB 50%, #DCE6F2 100%);
+    background-attachment: local;
+    font-variant-numeric: tabular-nums;
+
+    h1, h2, h3 {
+        margin: 0;
+        color: inherit;
+    }
+
+    button {
+        font: inherit;
+        color: inherit;
+    }
+
+    .o_fmcg_icon {
+        width: 20px;
+        height: 20px;
+        flex: none;
+    }
+
+    // ---- shell -----------------------------------------------------------------------
+
+    .o_fmcg_shell {
+        display: flex;
+        gap: 28px;
+        padding: 28px 32px 40px 24px;
+        min-height: 100%;
+    }
+
+    .o_fmcg_rail {
+        position: sticky;
+        top: 28px;
+        align-self: flex-start;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        margin-top: 150px;
+        border-radius: 999px;
+        background: var(--fmcg-rail);
+        box-shadow: 0 12px 32px rgba(24, 24, 27, 0.28);
+        z-index: 2;
+    }
+
+    .o_fmcg_rail_btn {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #D4D4D8;
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease),
+                    color var(--fmcg-dur) var(--fmcg-ease),
+                    transform var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--fmcg-white);
+        }
+
+        &.is-active {
+            background: var(--fmcg-white);
+            color: var(--fmcg-rail);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 2px;
+        }
+    }
+
+    .o_fmcg_main {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+    }
+
+    // ---- header ----------------------------------------------------------------------
+
+    .o_fmcg_header {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 24px 40px;
+        padding: 4px 64px 0 4px; // right: room for the Copilot toggle
+        position: relative;
+    }
+
+    .o_fmcg_title {
+        font-size: 2.35rem;
+        line-height: 1.05;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+    }
+
+    .o_fmcg_subtitle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 0.85rem;
+        color: var(--fmcg-ink-2);
+    }
+
+    .o_fmcg_live_dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--fmcg-green);
+        box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.15);
+    }
+
+    .o_fmcg_title_block {
+        flex: none;
+    }
+
+    // Wide enough for full labels; below that it drops to its own row (header wraps).
+    .o_fmcg_kpis {
+        flex: 1 1 760px;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(160px, 1fr));
+        gap: 20px;
+    }
+
+    .o_fmcg_kpi {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .o_fmcg_kpi_icon {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--fmcg-glass-strong);
+        border: 1px solid var(--fmcg-line);
+        color: var(--fmcg-ink);
+    }
+
+    .o_fmcg_kpi_body {
+        min-width: 0;
+    }
+
+    .o_fmcg_kpi_value_row {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+    }
+
+    .o_fmcg_kpi_value {
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+    }
+
+    .o_fmcg_kpi_label {
+        margin-top: 2px;
+        font-size: 0.78rem;
+        line-height: 1.3;
+        color: var(--fmcg-ink-2);
+    }
+
+    .o_fmcg_pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        line-height: 1.5;
+
+        &.is-up {
+            background: var(--fmcg-green-bg);
+            color: var(--fmcg-green);
+        }
+
+        &.is-down {
+            background: var(--fmcg-red-bg);
+            color: var(--fmcg-red);
+        }
+
+        &.is-neutral {
+            background: rgba(24, 24, 27, 0.07);
+            color: var(--fmcg-ink-2);
+        }
+    }
+
+    .o_fmcg_kpi_value_row .o_fmcg_pill {
+        flex: none;
+    }
+
+    // ---- segmented controls ----------------------------------------------------------
+
+    .o_fmcg_segment {
+        display: inline-flex;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 999px;
+        background: rgba(24, 24, 27, 0.06);
+
+        button {
+            border: 0;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: transparent;
+            color: var(--fmcg-ink-2);
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color var(--fmcg-dur) var(--fmcg-ease),
+                        color var(--fmcg-dur) var(--fmcg-ease),
+                        box-shadow var(--fmcg-dur) var(--fmcg-ease);
+
+            &.is-active {
+                background: var(--fmcg-white);
+                color: var(--fmcg-ink);
+                box-shadow: 0 1px 3px rgba(24, 24, 27, 0.12);
+            }
+
+            &:disabled {
+                cursor: progress;
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--fmcg-royal);
+                outline-offset: 1px;
+            }
+        }
+    }
+
+    .o_fmcg_segment_dark {
+        margin-top: 14px;
+        background: var(--fmcg-glass-strong);
+        border: 1px solid var(--fmcg-line);
+
+        button.is-active {
+            background: var(--fmcg-rail);
+            color: var(--fmcg-white);
+        }
+    }
+
+    // ---- body: content + copilot slot -----------------------------------------------
+
+    .o_fmcg_body {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+    }
+
+    .o_fmcg_content {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        transition: opacity var(--fmcg-dur) var(--fmcg-ease);
+    }
+
+    &.is-loading .o_fmcg_content {
+        opacity: 0.55;
+        pointer-events: none;
+    }
+
+    // Copilot: a docked column at >= 1440px (collapsible), a slide-over drawer below that.
+    .o_fmcg_copilot_slot {
+        display: none;
+        min-width: 0;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    &.is-copilot-docked.is-copilot-open .o_fmcg_copilot_slot {
+        display: block;
+        flex: 0 0 368px;
+        position: sticky;
+        top: 28px;
+        height: var(--fmcg-cp-h, 640px);
+        max-height: calc(100vh - var(--fmcg-top, 46px) - 56px);
+        min-height: 480px;
+    }
+
+    &:not(.is-copilot-docked) .o_fmcg_copilot_slot {
+        display: block;
+        position: fixed;
+        z-index: 30;
+        top: calc(var(--fmcg-top, 46px) + 12px);
+        right: 12px;
+        bottom: 12px;
+        width: 380px;
+        max-width: calc(100vw - 24px);
+        transform: translateX(calc(100% + 24px));
+        visibility: hidden;
+        transition: transform 320ms var(--fmcg-ease), visibility 0s linear 320ms;
+    }
+
+    &:not(.is-copilot-docked).is-copilot-open .o_fmcg_copilot_slot {
+        transform: none;
+        visibility: visible;
+        transition: transform 320ms var(--fmcg-ease), visibility 0s;
+    }
+
+    .o_fmcg_copilot_scrim {
+        position: fixed;
+        z-index: 29;
+        inset: var(--fmcg-top, 46px) 0 0 0;
+        background: rgba(24, 24, 27, 0.18);
+        animation: o_fmcg_fade_in 200ms var(--fmcg-ease);
+    }
+
+    .o_fmcg_chat_toggle {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border: 1px solid var(--fmcg-line);
+        border-radius: 999px;
+        background: var(--fmcg-glass-strong);
+        color: var(--fmcg-ink);
+        box-shadow: var(--fmcg-shadow);
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease),
+                    color var(--fmcg-dur) var(--fmcg-ease),
+                    transform var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            transform: translateY(-1px);
+        }
+
+        &.is-active {
+            background: #007AFF;
+            border-color: #007AFF;
+            color: var(--fmcg-white);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 2px;
+        }
+    }
+
+    // ---- panels & blocks --------------------------------------------------------------
+
+    .o_fmcg_panel,
+    .o_fmcg_block {
+        border-radius: var(--fmcg-radius);
+        background: var(--fmcg-glass);
+        border: 1px solid rgba(255, 255, 255, 0.7);
+        box-shadow: var(--fmcg-shadow);
+        backdrop-filter: blur(14px);
+    }
+
+    .o_fmcg_panel {
+        padding: 18px;
+    }
+
+    .o_fmcg_block {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .o_fmcg_panel_head,
+    .o_fmcg_block_head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        h2 {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+    }
+
+    .o_fmcg_panel_head {
+        padding: 2px 4px 16px;
+
+        .o_fmcg_open {
+            margin-left: auto;
+        }
+    }
+
+    .o_fmcg_block_head {
+        justify-content: space-between;
+    }
+
+    .o_fmcg_panel_hint {
+        font-size: 0.78rem;
+        color: var(--fmcg-ink-3);
+    }
+
+    .o_fmcg_empty {
+        margin: 0;
+        padding: 10px 0;
+        font-size: 0.85rem;
+        color: var(--fmcg-ink-2);
+    }
+
+    .o_fmcg_error {
+        margin: 0;
+        padding: 14px 18px;
+        border-radius: var(--fmcg-radius-sm);
+        background: var(--fmcg-red-bg);
+        color: var(--fmcg-red);
+    }
+
+    // ---- ↗ circular buttons ----------------------------------------------------------
+
+    .o_fmcg_open {
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        flex: none;
+        border-radius: 50%;
+        border: 1px solid rgba(24, 24, 27, 0.12);
+        background: rgba(255, 255, 255, 0.5);
+        color: var(--fmcg-ink);
+        cursor: pointer;
+        transition: transform var(--fmcg-dur) var(--fmcg-ease),
+                    background-color var(--fmcg-dur) var(--fmcg-ease),
+                    opacity var(--fmcg-dur) var(--fmcg-ease);
+
+        .o_fmcg_icon {
+            width: 16px;
+            height: 16px;
+        }
+
+        &:hover:not(:disabled) {
+            transform: rotate(45deg);
+            background: var(--fmcg-white);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 2px;
+        }
+
+        &:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+    }
+
+    // ---- bento cards -----------------------------------------------------------------
+
+    .o_fmcg_cards > * {
+        min-width: 0;
+    }
+
+    .o_fmcg_cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+
+        &.o_fmcg_cards_n2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        &.o_fmcg_cards_n1 {
+            grid-template-columns: minmax(0, 640px);
+        }
+    }
+
+    .o_fmcg_card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 18px;
+        min-height: 178px;
+        padding: 18px 18px 18px 20px;
+        border-radius: 20px;
+        background: var(--fmcg-white);
+        color: var(--fmcg-ink);
+        box-shadow: var(--fmcg-shadow);
+        transition: transform var(--fmcg-dur) var(--fmcg-ease),
+                    box-shadow var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--fmcg-shadow-hover);
+        }
+    }
+
+    .o_fmcg_card_top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .o_fmcg_card_eyebrow {
+        font-size: 0.72rem;
+        opacity: 0.7;
+    }
+
+    .o_fmcg_card_title {
+        margin-top: 4px;
+        font-size: 0.98rem;
+        font-weight: 600;
+        line-height: 1.25;
+    }
+
+    .o_fmcg_card_bottom {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .o_fmcg_card_figure {
+        min-width: 0;
+    }
+
+    .o_fmcg_card_value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+
+    .o_fmcg_card_caption {
+        margin-top: 6px;
+        font-size: 0.78rem;
+        opacity: 0.75;
+    }
+
+    // colour blocks
+    .o_fmcg_card_margin,
+    .o_fmcg_card_shelf_life,
+    .o_fmcg_card_credit {
+        color: var(--fmcg-white);
+
+        .o_fmcg_open {
+            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--fmcg-white);
+
+            &:hover:not(:disabled) {
+                background: rgba(255, 255, 255, 0.24);
+            }
+        }
+    }
+
+    .o_fmcg_card_margin {
+        background: var(--fmcg-royal);
+        --fmcg-avatar-ring: var(--fmcg-royal);
+    }
+
+    .o_fmcg_card_shelf_life {
+        background: var(--fmcg-teal);
+        --fmcg-avatar-ring: var(--fmcg-teal);
+    }
+
+    .o_fmcg_card_credit {
+        background: var(--fmcg-obsidian);
+        --fmcg-avatar-ring: var(--fmcg-obsidian);
+
+        // white circular ↗ on obsidian
+        .o_fmcg_open,
+        .o_fmcg_open:hover:not(:disabled) {
+            border-color: var(--fmcg-white);
+            background: var(--fmcg-white);
+            color: var(--fmcg-obsidian);
+        }
+    }
+
+    .o_fmcg_card_forecast {
+        background: var(--fmcg-canary);
+        --fmcg-avatar-ring: var(--fmcg-canary);
+    }
+
+    .o_fmcg_card_safety {
+        background: var(--fmcg-alabaster);
+        --fmcg-avatar-ring: var(--fmcg-alabaster);
+    }
+
+    .o_fmcg_card_approvals {
+        background: var(--fmcg-white);
+        --fmcg-avatar-ring: var(--fmcg-white);
+    }
+
+    // approvals mini queue
+    .o_fmcg_queue {
+        list-style: none;
+        margin: -6px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+
+    }
+
+    .o_fmcg_queue_row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--fmcg-alabaster);
+        font-size: 0.78rem;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            background: #E4E4E7;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 1px;
+        }
+    }
+
+    .o_fmcg_queue_name {
+        font-weight: 600;
+    }
+
+    .o_fmcg_queue_partner {
+        color: var(--fmcg-ink-2);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_fmcg_queue_age {
+        color: var(--fmcg-ink-3);
+    }
+
+    // working-capital panel (credit view)
+    .o_fmcg_wc {
+        background: var(--fmcg-white);
+        justify-content: flex-start;
+    }
+
+    .o_fmcg_wc_parts {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: var(--fmcg-radius-sm);
+            background: var(--fmcg-alabaster);
+        }
+    }
+
+    .o_fmcg_wc_label {
+        font-size: 0.78rem;
+        color: var(--fmcg-ink-2);
+    }
+
+    .o_fmcg_wc_value {
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    // ---- initials avatars ------------------------------------------------------------
+
+    .o_fmcg_avatars {
+        display: flex;
+        flex: none;
+        padding-left: 8px;
+    }
+
+    .o_fmcg_avatar {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        margin-left: -8px;
+        border-radius: 50%;
+        border: 2px solid var(--fmcg-avatar-ring, var(--fmcg-white));
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: var(--fmcg-ink);
+    }
+
+    .o_fmcg_avatar_0 { background: #DBEAFE; }
+    .o_fmcg_avatar_1 { background: #FEF9C3; }
+    .o_fmcg_avatar_2 { background: #E0F2F1; }
+    .o_fmcg_avatar_3 { background: #F4F4F5; }
+
+    // ---- bottom grid -----------------------------------------------------------------
+
+    .o_fmcg_bottom {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: stretch;
+
+        > * {
+            min-width: 0;
+        }
+    }
+
+    // calendar
+    .o_fmcg_cal_month {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--fmcg-ink-2);
+    }
+
+    .o_fmcg_cal_nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .o_fmcg_cal_step {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.7);
+        font-size: 1.1rem;
+        line-height: 1;
+        color: var(--fmcg-ink-2);
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease),
+                    transform var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            background: var(--fmcg-white);
+            color: var(--fmcg-ink);
+        }
+
+        &:active {
+            transform: scale(0.94);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 2px;
+        }
+    }
+
+    .o_fmcg_cal_legend {
+        display: flex;
+        gap: 16px;
+        font-size: 0.75rem;
+        color: var(--fmcg-ink-2);
+
+        span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+    }
+
+    .o_fmcg_cal_grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .o_fmcg_cal_wd {
+        text-align: center;
+        font-size: 0.68rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--fmcg-ink-3);
+    }
+
+    .o_fmcg_cal_cell {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        aspect-ratio: 1 / 0.86;
+        border: 0;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.55);
+        font-size: 0.8rem;
+        color: var(--fmcg-ink-2);
+        transition: transform var(--fmcg-dur) var(--fmcg-ease),
+                    background-color var(--fmcg-dur) var(--fmcg-ease),
+                    box-shadow var(--fmcg-dur) var(--fmcg-ease);
+
+        &.is-blank {
+            background: transparent;
+        }
+
+        &.has-events {
+            background: var(--fmcg-white);
+            color: var(--fmcg-ink);
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08);
+
+            &:hover {
+                transform: translateY(-2px);
+                box-shadow: var(--fmcg-shadow-hover);
+            }
+        }
+
+        &.is-today {
+            box-shadow: inset 0 0 0 2px var(--fmcg-royal);
+            color: var(--fmcg-royal);
+            font-weight: 700;
+        }
+    }
+
+    .o_fmcg_cal_dots {
+        display: flex;
+        gap: 2px;
+    }
+
+    // Keyboard-reachable dot buttons: 18px hit area around an 8px dot.
+    .o_fmcg_dot_btn {
+        display: grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        cursor: pointer;
+        transition: background-color var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            background: rgba(24, 24, 27, 0.08);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fmcg-royal);
+            outline-offset: 0;
+        }
+
+        .o_fmcg_dot {
+            width: 8px;
+            height: 8px;
+        }
+    }
+
+    .o_fmcg_dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+    }
+
+    .o_fmcg_dot_exp {
+        background: var(--fmcg-red);
+    }
+
+    .o_fmcg_dot_rcv {
+        background: var(--fmcg-royal);
+    }
+
+    // funnel
+    .o_fmcg_funnel_total {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .o_fmcg_funnel_headline {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }
+
+    .o_fmcg_funnel_sub {
+        font-size: 0.75rem;
+        color: var(--fmcg-ink-3);
+    }
+
+    .o_fmcg_funnel_steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .o_fmcg_funnel_step {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-width: 0;
+        padding: 10px 10px 10px 18px;
+        border-radius: 999px;
+        background: var(--fmcg-white);
+        box-shadow: 0 1px 3px rgba(24, 24, 27, 0.06);
+        transition: width var(--fmcg-dur) var(--fmcg-ease),
+                    transform var(--fmcg-dur) var(--fmcg-ease);
+
+        &:hover {
+            transform: translateY(-2px);
+        }
+
+        .o_fmcg_open {
+            width: 30px;
+            height: 30px;
+        }
+    }
+
+    .o_fmcg_funnel_step_0 { background: var(--fmcg-white); }
+    .o_fmcg_funnel_step_1 { background: var(--fmcg-alabaster); }
+    .o_fmcg_funnel_step_2 { background: #DBEAFE; }
+    .o_fmcg_funnel_step_3 {
+        background: var(--fmcg-royal);
+        color: var(--fmcg-white);
+
+        .o_fmcg_open {
+            border-color: rgba(255, 255, 255, 0.4);
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--fmcg-white);
+        }
+    }
+
+    .o_fmcg_funnel_text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .o_fmcg_funnel_label {
+        font-size: 0.72rem;
+        opacity: 0.75;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_fmcg_funnel_value {
+        font-size: 0.95rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    // trend chart
+    // Chart.js sizes the canvas from this box; the canvas is absolutely positioned so its
+    // own pixel width can never feed back into the grid track.
+    .o_fmcg_chart {
+        position: relative;
+        flex: 1 1 220px; // fills the block's stretched height; never less than 220px
+        width: 100%;
+        min-width: 0;
+        min-height: 220px;
+        overflow: hidden;
+
+        canvas {
+            position: absolute;
+            inset: 0;
+            max-width: 100%;
+        }
+    }
+
+    // ---- skeletons -------------------------------------------------------------------
+
+    .o_fmcg_skel {
+        display: block;
+        border-radius: var(--fmcg-radius-sm);
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0%,
+                                           rgba(255, 255, 255, 0.85) 50%,
+                                           rgba(255, 255, 255, 0.45) 100%);
+        background-size: 200% 100%;
+        animation: o_fmcg_shimmer 1.4s ease-in-out infinite;
+    }
+
+    .o_fmcg_skel_kpi {
+        width: 100%;
+        height: 44px;
+        border-radius: 999px;
+    }
+
+    .o_fmcg_skel_card {
+        height: 178px;
+        border-radius: 20px;
+    }
+
+    .o_fmcg_skel_block {
+        height: 320px;
+        border-radius: var(--fmcg-radius);
+    }
+
+    // ---- responsive ------------------------------------------------------------------
+
+    @media (max-width: 1799.98px) {
+        &.is-copilot-docked.is-copilot-open {
+            .o_fmcg_bottom {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .o_fmcg_trend {
+                grid-column: 1 / -1;
+            }
+        }
+    }
+
+    @media (max-width: 1399.98px) {
+        .o_fmcg_bottom {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .o_fmcg_trend {
+            grid-column: 1 / -1;
+        }
+    }
+
+    @media (max-width: 1199.98px) {
+        .o_fmcg_cards {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .o_fmcg_kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+    }
+
+    @media (max-width: 767.98px) {
+        .o_fmcg_shell {
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        .o_fmcg_rail {
+            position: static;
+            flex-direction: row;
+            align-self: center;
+            margin-top: 0;
+        }
+
+        .o_fmcg_cards,
+        .o_fmcg_cards.o_fmcg_cards_n2,
+        .o_fmcg_bottom {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .o_fmcg_title {
+            font-size: 1.8rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            transition: none !important;
+            animation: none !important;
+        }
+
+        .o_fmcg_card:hover,
+        .o_fmcg_cal_cell.has-events:hover,
+        .o_fmcg_funnel_step:hover,
+        .o_fmcg_open:hover:not(:disabled) {
+            transform: none;
+        }
+    }
+}
+
+@keyframes o_fmcg_shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+
+@keyframes o_fmcg_fade_in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
