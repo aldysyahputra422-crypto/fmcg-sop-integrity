@@ -18,6 +18,7 @@ Living log for any agent/model picking this up. Newest first inside each section
 | Browser UAT (UI-01 to UI-06 in `docs/UAT_TEST_CASES.md`) | Not done |
 | Verified research citations (DOI/URL) | Done: 8 sources in `docs/RESEARCH_FOUNDATION.md` (4 on 2026-11-29, 4 on 2026-11-30) |
 | Cockpit and Copilot plan (`feat/cockpit-copilot`) | Tasks 1-7 done 2026-11-29/30: money and safety-stock engines, Bento cockpit, rule-based Copilot, demo history and calendar navigation, research/demo script/README. 118 tests green. **Not pushed** |
+| Suite theme and connected apps plan (`feat/suite-theme`, `docs/plans/SUITE_PLAN.md`) | Tasks 1-6 done 2026-11-30: `fmcg_backend_theme` (T1, `c58b9a4`), S&OP Calendar and Kunjungan Distributor (T2, `7d4d183`), approver To-Do flow (T3, `e3a6390`), S&OP Playbook (T4, `20210b3`), cockpit PDF/CSV (T5, `ffde647`), docs (T6). Each task reviewed. 170 tests in `fmcg_sop_integrity` plus 1 in `fmcg_backend_theme`. **Not pushed.** Real PDF rendering unchecked until wkhtmltopdf is installed |
 
 ## Environment facts
 
@@ -57,6 +58,14 @@ Living log for any agent/model picking this up. Newest first inside each section
 - 2026-11-30 — Calendar has previous/next month buttons (`cockpit_data(period, calendar_month='YYYY-MM')`); default is the current month, which was empty on the generation day.
 - 2026-11-30 — Demo history generator (`_demo_generate_history`) is idempotent per database; dates are relative to the generation day (Asia/Jakarta). Test count: 118.
 - 2026-11-30 — Research for the engines: Eppen & Martin 1988, Chopra et al. 2004 (safety stock), Hansen et al. 2023 (perishables with lead-time uncertainty, FEFO), Grosse-Ruyken et al. 2011 (cash conversion cycle). Each opened on its publisher page.
+- 2026-11-30 — Suite: theme overrides Odoo primary SCSS variables (`web._assets_primary_variables`, `prepend`) so PDFs and portal also take the brand colours. Ruling: intended, documented, not scoped away. Cost if wrong: customer-facing PDFs change look.
+- 2026-11-30 — Suite: no dark-mode support (Community has no toggle). Ruling: documented limitation, no code. Cost if wrong: unreadable if dark mode is enabled later.
+- 2026-11-30 — Suite: Copilot playbook keywords go after existing intents; only "playbook" and a `\bsop\b` (not followed by `/` or `-` plus digit) route to the Playbook. Cost: any question with "SOP" goes to the Playbook.
+- 2026-11-30 — Suite: Incoming Receipts menu limited to salesman and stock users (no new `stock.picking` ACL for finance). Cost: finance cannot see the receipts calendar.
+- 2026-11-30 — Suite: "Jadwalkan kunjungan" button keyed on `commercial_partner_id.customer_rank` via a non-stored related field (dotted paths are invalid in `invisible`). Hidden for customers with no order yet.
+- 2026-11-30 — Suite: approver To-Dos for `RULE_GROUPS[rule]` group users (active, not share), minus the requester and the row creator. Admin is a sale manager, so it gets To-Dos too (kept; cost: demo inbox noise). No email (`mail_activity_quick_update`).
+- 2026-11-30 — Suite: To-Dos are also cancelled when the document closes (SO confirmed or cancelled, picking done or cancelled), not only on approve, reject or re-block. Cost: two extra hooks.
+- 2026-11-30 — Suite: CSV export is a per-user private `ir.attachment` (res_id 0, create_uid = requester, no controller); the previous `sop-register-*` attachment of that user is deleted first (no cron). Cost: only the latest export per user is kept. Text cells are formula-neutralised.
 - 2026-11-29 — Process: audit on Opus merged into the final whole-branch review (one review, one fix wave). Docs written separately.
 
 ## Verified Odoo 18 facts (from local source and fmcg_dev)
@@ -74,6 +83,16 @@ Living log for any agent/model picking this up. Newest first inside each section
 - `stock.lot.expiration_date`: Datetime (product_expiry). `purchase.order.date_approve`: Datetime. `product.supplierinfo.delay`: Integer.
 - Odoo 18 goods are `type = 'consu'` with `is_storable` for stock tracking. The zero-cost rule checks `type == 'consu'`.
 - `account.move` posted demo invoice: `amount_residual` 4,440,000.00, `payment_state` `not_paid`, due date 30 days before load day (checked in `fmcg_dev`).
+
+- Odoo 18 Community has no Enterprise home-screen grid: the app switcher is a dropdown in the navbar.
+- `res.groups.users` (`res_groups_users_rel`) already contains implied-group members in Odoo 18, so `group.users` finds approvers of a rule even when they hold a higher group.
+- An `ir.attachment` with `res_id` 0 is readable only by its creator (`create_uid == env.uid`, non-system). `sudo()` keeps `env.uid`, so creating through `sudo()` keeps the requester as owner.
+- `-u fmcg_sop_integrity` installs newly added dependencies (`calendar`, `project_todo`) automatically; no separate `-i` is needed.
+- Report tests use `_render_qweb_html`, which needs no wkhtmltopdf. Real PDF output requires wkhtmltopdf 0.12.6. `report_action(None, data=...)` works in 18 with `docids` None.
+- Html fields in demo XML must use `type="html"` with child elements, not CDATA (RelaxNG rejects).
+- `calendar.event` XML needs both `start` and `stop` (stop is not computed from duration at import). Attendees via `<field model="res.partner" search=...>`.
+- Dotted paths such as `commercial_partner_id.customer_rank` are not valid in `invisible`; add a related field and put it in the view.
+- Fresh install logs one traceback: native `sale_project` demo order is blocked by our margin guard, Odoo logs "installed without demo data", our exception logger also logs because the register table is not yet created. Harmless.
 
 ## Edge cases resolved
 
@@ -99,6 +118,15 @@ Living log for any agent/model picking this up. Newest first inside each section
 
 Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT doi:10.55826/jtmit.v4iI.414 (25% distributor / 11% retailer, organic veg case); Al-khazan & Mansur 2026 JTMIT doi:10.55826/jtmit.v5i4.1980 (5.175 cumulative ratio, hypothetical simulation); Ghania et al. 2026 Simetris doi:10.24176/simet.v17i1.16723 (494 of 1,081 articles, 2020-2025, F-AHP); Zahira & Setyawan 2025 JITI Untar doi:10.24912/jitiuntar.v13i3.37281 (total cost -71%, expiration cost -100%, 7 products/12 months). Added 2026-11-30 (publisher pages opened): Eppen & Martin 1988 Management Science doi:10.1287/mnsc.34.11.1380; Chopra, Reinhardt & Dada 2004 Decision Sciences doi:10.1111/j.1540-5414.2004.02332.x; Hansen, Transchel & Friedrich 2023 EJOR doi:10.1016/j.ejor.2022.11.041; Grosse-Ruyken, Wagner & Jönke 2011 IJSOM doi:10.1504/IJSOM.2011.041987 (page range not verified; Chopra, Hansen and Grosse-Ruyken DOIs also checked on Crossref). Reddit practitioner claims: not cited. See `docs/RESEARCH_FOUNDATION.md`.
 
+## Known limitations (suite work, 2026-11-30)
+
+- Dark mode unsupported; theme not visually checked on Settings, Calendar, To-Do, Dashboards; shared `.btn`/`.badge` rules are not shielded from the cockpit; `:has()` is used in the apps menu; one 448-line SCSS.
+- Playbook kanban/form and the cockpit PDF/CSV buttons not checked in a browser; PDF layout unverified until wkhtmltopdf is installed; no page-break rules.
+- "panduan <other keyword>" routes elsewhere; `SOP_RE` excludes only `SOP/` or `SOP-` plus digit; articles read with `sudo()`.
+- `_fmcg_schedule_missing_todos` may re-create To-Dos for requested rows whose document is closed; confirm/`_action_done` hooks are only partly tested; no inactive or portal exclusion tests.
+- CSV formula guard ignores leading whitespace; old-export unlink and new create are not atomic; includes all register states in the period; `period` not validated.
+- Demo calendar visits include weekend dates; demo To-Dos for existing Requested rows need `_fmcg_schedule_missing_todos`.
+
 ## Next steps
 
 1. Confirm GitHub repo name and visibility with the user, then push `feat/fmcg-sop-integrity` (not done).
@@ -108,3 +136,6 @@ Verified 2026-11-29 (publisher page + full-text PDF): Bidari et al. 2025 JTMIT d
 5. Set the salesperson on demo orders (or in the demo file) so `sales.demo` can request on them.
 6. Record the demo from `docs/DEMO_SCRIPT.md`; browser-check the segregation-of-duties refusal and calendar buttons.
 7. Optional: final-review minors 10–19 (see README known limitations).
+8. Install wkhtmltopdf 0.12.6 (needs user OK for the download and the installer), then check the cockpit PDF and a sales order PDF with the theme.
+9. Capture `docs/img/suite-*.png` (sales form, calendar, playbook, report) and re-record the demo from `docs/DEMO_SCRIPT.md`.
+10. Push `feat/suite-theme` (stacked on `feat/cockpit-copilot`) after the user confirms.

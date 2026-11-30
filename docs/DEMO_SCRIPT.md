@@ -1,6 +1,6 @@
 # Demo script: S&OP Control Cockpit and Copilot
 
-Length: about 2 minutes 40 seconds. Voice-over in Indonesian, screen text in English (Odoo UI names). Audience: HR lead or General Manager of an FMCG company. They will not install Odoo, so every number on screen must come from a click-through the viewer can see.
+Length: about 3 minutes 20 seconds (hard limit 3:30; without the PDF step about 3:10). Voice-over in Indonesian, screen text in English (Odoo UI names). Audience: HR lead or General Manager of an FMCG company. They will not install Odoo, so every number on screen must come from a click-through the viewer can see.
 
 Demo users (local demo only, password `demo`): `sales.demo` (Sari, Sales), `salesmgr.demo` (Budi, Sales Manager), `finance.demo` (Rina, Finance Manager).
 
@@ -31,60 +31,96 @@ These come from the final-fix verification run on `fmcg_dev` (2026-11-30, as `sa
 6. The calendar opens on the current month. If the current month has no events (it was empty on 2026-11-30), plan to click the next-month arrow, as the script does.
 7. Rehearse once with a screen recorder at the target size. Keep the pointer slow; viewers follow it.
 
+## Suite prerequisites (added by the suite theme work)
+
+- Install and upgrade as in README "Install notes" (`-i fmcg_backend_theme`, then `-u fmcg_sop_integrity`), and load the calendar, To-Do and playbook demo records (they are `noupdate`).
+- The To-Do in Shot 5 appears when `sales.demo` requests an override during the recording. If you start from an already Requested row, run `env['fmcg.sop.exception'].sudo()._fmcg_schedule_missing_todos(); env.cr.commit()` in `odoo-bin shell` first, or the bell stays empty.
+- `admin` is also a sale manager in the demo, so it gets the same To-Do. That is expected.
+- The PDF step needs `wkhtmltopdf` 0.12.6. Without it Odoo cannot render PDFs: skip that half of Shot 11 and keep the CSV.
+- The Odoo Community app switcher is a dropdown, not the Enterprise home grid. Say "menu aplikasi", not "home screen".
+
 ## Shot list
 
-### Shot 1: Open the cockpit (0:00 to 0:15)
+### Shot 1: Open the cockpit (0:00 to 0:12)
 
 - **Login:** `salesmgr.demo`.
 - **Clicks:** Apps menu, FMCG S&OP Control, Cockpit. Pause 3 seconds on the full screen.
 - **Voice-over:** "Ini S&OP Control Cockpit. Dalam satu layar, kita lihat berapa Rupiah yang berhasil dilindungi sistem bulan ini."
 
-### Shot 2: The KPI strip (0:15 to 0:30)
+### Shot 2: The KPI strip (0:12 to 0:25)
 
 - **Clicks:** Point (no click) to Rupiah protected, then Exceptions blocked, Awaiting approval, Working capital at risk.
 - **Voice-over:** "Bulan ini sistem menahan transaksi senilai dua ratus delapan puluh satu ribu empat ratus Rupiah, empat transaksi diblokir, satu menunggu persetujuan. Modal kerja yang berisiko lima juta seratus lima puluh lima ribu Rupiah." (This is a small demo dataset; say so if asked.)
 
-### Shot 3: Drill down from the blue Margin card (0:30 to 0:50)
+### Shot 3: Drill down from the blue Margin card (0:25 to 0:40)
 
 - **Login:** still `salesmgr.demo`.
 - **Clicks:** Blue Margin card, click the arrow button (the up-right arrow). The filtered list of blocked sales orders opens. Open the blocked order.
 - **Voice-over:** "Setiap angka bisa diklik sampai ke dokumen aslinya. Ini pesanan dengan margin di bawah batas delapan persen. Sistem menolak konfirmasinya."
 
-### Shot 4: The block as the salesperson (0:50 to 1:10)
+### Shot 4: The block as the salesperson, on the themed Sales form (0:40 to 0:58)
 
 - **Login:** log out, log in as `sales.demo`.
-- **Clicks:** Sales, Orders, open the low-margin demo order, click Confirm. The block message appears. Then FMCG S&OP Control, Exception Register (Open filter on), open the row, click Request Override.
-- **Voice-over:** "Sales tidak bisa menekan konfirmasi begitu saja. Pelanggaran tercatat di Exception Register, dan Sales hanya bisa meminta override."
-- **Note:** In the generated demo, `sales.demo` has already requested an override on the margin row, so the row may already be Requested. If so, only show the row and its status. If the request already exists, skip the Request Override click.
+- **Clicks:** Sales, Orders, open the low-margin demo order. Rest 3 seconds on the form: it uses the suite theme (same colours and rounded cards as the cockpit). Click Confirm. The block message appears. Then FMCG S&OP Control, Exception Register (Open filter on), open the row, click Request Override.
+- **Voice-over:** "Seluruh aplikasi Odoo kini satu tampilan dengan cockpit. Sales tidak bisa menekan konfirmasi begitu saja. Pelanggaran tercatat di Exception Register, dan Sales hanya bisa meminta override."
+- **Note:** In the generated demo, `sales.demo` has already requested an override on the margin row, so the row may already be Requested. If so, only show the row and its status, skip the Request Override click, and use the `_fmcg_schedule_missing_todos` snippet above so Shot 5 has a To-Do.
 
-### Shot 5: Approval and segregation of duties (1:10 to 1:35)
+### Shot 5: The approver gets a To-Do (0:58 to 1:12)
 
 - **Login:** log out, log in as `salesmgr.demo`.
-- **Clicks:** Exception Register, open the Requested margin row, click Approve. The row turns Approved and the order shows approved.
+- **Clicks:** Click the activity bell in the navbar. The To-Do for the request is listed. Click it to open the exception.
+- **Voice-over:** "Begitu Sales meminta override, penyetuju langsung mendapat To-Do di lonceng aktivitas. Tidak perlu email."
+
+### Shot 6: Approval and segregation of duties (1:12 to 1:32)
+
+- **Clicks:** On the open exception click Approve. The row turns Approved and the order shows approved. The To-Do disappears from the bell.
 - **Refusal (optional, check beforehand):** Open a margin or forecast row that this user requested himself (click Request Override on an open row, then Approve). Odoo refuses with the message "Requester cannot approve their own exception". This was not clicked in a browser for this document: rehearse it, and cut it if the demo data has no suitable open row.
-- **Note:** Approving the margin row lowers Rupiah protected by Rp 16.400 (an approved override is a risk the business accepted, so it no longer counts as protected). Say so, or film Shot 8 before Shot 5.
+- **Note:** Approving the margin row lowers Rupiah protected by Rp 16.400 (an approved override is a risk the business accepted, so it no longer counts as protected). Say so, or film Shot 13 before Shot 6.
 - **Voice-over:** "Yang menyetujui harus orang lain, bukan yang meminta. Kalau peminta mencoba menyetujui sendiri, sistem menolak. Jejaknya tersimpan di chatter."
 
-### Shot 6: The Copilot quick asks (1:35 to 2:05)
+### Shot 7: The Playbook from an exception (1:32 to 1:47)
 
-- **Login:** `salesmgr.demo`. Back to Cockpit.
-- **Clicks:** In the right panel, click the four quick-ask pills in order:
+- **Clicks:** Open any exception row, click the Playbook smart button. The article for that rule opens. Scroll once.
+- **Voice-over:** "Dari setiap pelanggaran ada tombol Playbook. Aturan, alasan, dan langkah berikutnya ada di satu artikel pendek, di dalam Odoo, tanpa aplikasi tambahan."
+- **Note:** If asked: Odoo Knowledge is Enterprise-only; this is the Community replacement.
+
+### Shot 8: The Copilot quick asks (1:47 to 2:12)
+
+- **Clicks:** Cockpit. In the right panel click the first three quick-ask pills:
   1. "Berapa margin & piutang yang ditahan bulan ini?" (answer lists the four parts and the total)
   2. "Batch mana yang hampir expired?"
   3. "Vendor mana lead time-nya paling lama?" (answer ranks vendors by measured mean lead time, then by its spread)
-  4. "Audit order ..." (the pill uses the newest blocked sales order's name)
-  Then type one free-text question: `Berapa modal kerja yang berisiko?` and press Enter. Click one linked record in an answer to show it opens the real record.
+  Then type `Apa SOP approval?` and press Enter. The answer points to the Playbook. (The fourth pill, "Audit order ...", uses the newest blocked sales order's name: use it only if time allows.)
 - **Voice-over:** "Copilot ini bukan AI. Ini asisten berbasis aturan yang membaca data Odoo langsung, di server sendiri, tidak ada data yang keluar. Jawabannya selalu bisa ditelusuri ke dokumennya."
 - **Do not say:** "AI", "LLM", "machine learning".
 
-### Shot 7: Calendar and funnel (2:05 to 2:30)
+### Shot 9: S&OP Calendar, expiries and meetings (2:12 to 2:32)
 
-- **Clicks:** Scroll to the bottom row. In the calendar click the next-month arrow. The red expiry dots (9 and 18 Dec) and the blue receipt dots (3 and 12 Dec) appear. Click one day to open its records. Then, in the funnel, click Value, then Count.
-- **Voice-over:** "Kalender menunjukkan batch yang akan kedaluwarsa dan penerimaan barang yang datang. Corong ini menunjukkan berapa pesanan yang lolos tiap tahap, dari penawaran sampai terkirim, dalam Rupiah atau jumlah."
+- **Clicks:** FMCG S&OP Control, S&OP Calendar, Lot Expiries (go to the next month if empty: expiry dots 9 and 18 Dec). Then S&OP Reviews: the monthly review on the first Monday (7 Dec). Optionally Kunjungan Distributor.
+- **Voice-over:** "Kalender S&OP menggabungkan batch yang akan kedaluwarsa dan rapat S&OP bulanan. Jadwal kunjungan distributor juga ada di sini, dan bisa dibuat langsung dari halaman pelanggan."
+- **Note:** Incoming Receipts is hidden for finance-only users; this demo user sees it.
 
-### Shot 8: Close on Rupiah protected (2:30 to 2:40)
+### Shot 10: Cockpit calendar and funnel (2:32 to 2:45)
 
-- **Clicks:** Scroll to the top. Rest on the Rupiah protected tile for 3 seconds.
+- **Clicks:** Back to the Cockpit, scroll to the bottom row. In the calendar click the next-month arrow, click one day. In the funnel, click Value, then Count.
+- **Voice-over:** "Corong ini menunjukkan berapa pesanan yang lolos tiap tahap, dari penawaran sampai terkirim, dalam Rupiah atau jumlah."
+
+### Shot 11: Reports, PDF and CSV (2:45 to 3:00)
+
+- **Clicks:** Scroll to the top. Click PDF beside the period toggle (conditional: only if `wkhtmltopdf` is installed), then CSV. Open the downloaded file.
+- **Voice-over:** "Satu klik menghasilkan laporan eksekutif PDF, dan register pengecualian dalam CSV untuk dianalisis di spreadsheet."
+- **Note:** The CSV is private to the user who exported it and replaced on the next export.
+
+### Shot 12: The app menu as admin (3:00 to 3:12)
+
+- **Login:** log out, log in as `admin` (do not show the password).
+- **Clicks:** Open the app switcher dropdown in the navbar; pause on the full list of apps (Sales, Inventory, Purchase, Accounting, FMCG S&OP Control and the others), then open one, for example Inventory, to show the same look.
+- **Voice-over:** "Semua aplikasi berada dalam satu suite dengan satu tampilan."
+
+### Shot 13: Close on Rupiah protected (3:12 to 3:22)
+
+- **Login:** `salesmgr.demo` (or stay as admin).
+- **Clicks:** Cockpit, scroll to the top. Rest on the Rupiah protected tile for 3 seconds.
 - **Voice-over:** "Intinya: kebijakan S&OP dijalankan saat transaksi terjadi, dan hasilnya terlihat dalam Rupiah."
 
 ## After recording
