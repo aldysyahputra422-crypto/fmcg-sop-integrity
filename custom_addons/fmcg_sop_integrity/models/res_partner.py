@@ -57,6 +57,7 @@ class ResPartner(models.Model):
     def action_fmcg_schedule_visit(self):
         """Open a prefilled calendar event form for a distributor visit."""
         self.ensure_one()
+        partner = self.commercial_partner_id or self
         visit_type = self.env.ref('fmcg_sop_integrity.event_type_distributor_visit')
         return {
             'type': 'ir.actions.act_window',
@@ -67,8 +68,8 @@ class ResPartner(models.Model):
             'target': 'current',
             'context': {
                 'default_categ_ids': [(6, 0, [visit_type.id])],
-                'default_partner_ids': [(6, 0, [self.id, self.env.user.partner_id.id])],
-                'default_name': "Kunjungan: %s" % self.name,
+                'default_partner_ids': [(6, 0, [partner.id, self.env.user.partner_id.id])],
+                'default_name': "Kunjungan: %s" % (partner.name or partner.display_name),
                 'default_user_id': self.env.uid,
                 'default_duration': 1.0,
             },

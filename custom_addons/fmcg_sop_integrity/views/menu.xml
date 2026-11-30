@@ -20,7 +20,8 @@
     <menuitem id="menu_fmcg_calendar_expiries" name="Lot Expiries" parent="menu_fmcg_calendar"
               action="action_fmcg_calendar_expiries" sequence="1"/>
     <menuitem id="menu_fmcg_calendar_receipts" name="Incoming Receipts" parent="menu_fmcg_calendar"
-              action="action_fmcg_calendar_receipts" sequence="2"/>
+              action="action_fmcg_calendar_receipts" sequence="2"
+              groups="sales_team.group_sale_salesman,stock.group_stock_user"/>
     <menuitem id="menu_fmcg_sop_meetings" name="S&amp;OP Reviews" parent="menu_fmcg_calendar"
               action="action_fmcg_sop_meetings" sequence="3"/>
     <menuitem id="menu_fmcg_distributor_visits" name="Kunjungan Distributor" parent="menu_fmcg_calendar"
