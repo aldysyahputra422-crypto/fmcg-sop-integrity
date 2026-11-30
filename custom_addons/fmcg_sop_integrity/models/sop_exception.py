@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -27,7 +28,7 @@ RULE_GROUPS = {
 class FmcgSopException(models.Model):
     _name = 'fmcg.sop.exception'
     _description = 'S&OP Exception Register'
-    _inherit = ['mail.thread']
+    _inherit = ['mail.thread', 'mail.activity.mixin']
     _mail_post_access = 'read'
     _order = 'id desc'
 
@@ -147,7 +148,58 @@ class FmcgSopException(models.Model):
             rec.env[rec.res_model].browse(rec.res_id).check_access('write')
             rec.sudo().write({'state': 'requested', 'requested_by': rec.env.uid})
             rec.sudo().message_post(body=_("Override requested by %s.", rec.env.user.name))
+            rec._fmcg_schedule_approver_todos()
         return True
+
+    TODO_XMLID = 'mail.mail_activity_data_todo'
+    TODO_DEADLINE_DAYS = 2
+
+    def _fmcg_approvers(self):
+        """Active internal users of the rule's approver group (implied members included),
+        without the requester and the user whose action was blocked."""
+        self.ensure_one()
+        xmlid = RULE_GROUPS.get(self.rule)
+        if not xmlid:
+            return self.env['res.users']
+        users = self.env.ref(xmlid).sudo().users.filtered(lambda u: u.active and not u.share)
+        return users - self.requested_by - self.create_uid
+
+    def _fmcg_open_todos(self):
+        return self.env['mail.activity'].sudo().search([
+            ('res_model', '=', self._name), ('res_id', 'in', self.ids),
+            ('activity_type_id', '=', self.env.ref(self.TODO_XMLID).id)])
+
+    def _fmcg_schedule_approver_todos(self):
+        """One To-Do per eligible approver on this row; returns the created activities."""
+        self.ensure_one()
+        row = self.sudo().with_context(mail_activity_quick_update=True)
+        deadline = fields.Date.context_today(self) + timedelta(days=self.TODO_DEADLINE_DAYS)
+        rule_label = dict(self._fields['rule'].selection)[self.rule]
+        doc = self.env[self.res_model].sudo().browse(self.res_id)
+        note = _("%(rule)s on %(doc)s: measured %(measured)s against %(threshold)s.",
+                 rule=rule_label, doc=doc.display_name if doc.exists() else '',
+                 measured=self.measured_value, threshold=self.threshold)
+        activities = self.env['mail.activity']
+        for user in self._fmcg_approvers():
+            activities |= row.activity_schedule(
+                self.TODO_XMLID, date_deadline=deadline,
+                summary=_("Approve S&OP exception %s", self.name),
+                note=note, user_id=user.id)
+        return activities
+
+    def _fmcg_schedule_missing_todos(self):
+        """Shell helper: To-Dos for requested rows that have none yet (idempotent)."""
+        rows = self.sudo().search([('state', '=', 'requested')]) if not self else self
+        for row in rows.filtered(lambda r: r.state == 'requested' and not r._fmcg_open_todos()):
+            row._fmcg_schedule_approver_todos()
+
+    def _fmcg_close_todos(self, feedback):
+        for row in self.sudo():
+            row.activity_feedback([self.TODO_XMLID], feedback=feedback)
+
+    def _fmcg_cancel_todos(self):
+        for row in self.sudo():
+            row.activity_unlink([self.TODO_XMLID])
 
     def _check_document(self, open_only=False):
         """The row must point to the right, existing (and for approval, still open) document."""
@@ -189,6 +241,8 @@ class FmcgSopException(models.Model):
             })
             rec.sudo().message_post(body=_("Override %(state)s by %(user)s.",
                                            state=state, user=rec.env.user.name))
+            rec._fmcg_close_todos(_("%(state)s by %(user)s", state=state.capitalize(),
+                                    user=rec.env.user.name))
 
     def action_approve(self):
         """Approve; the flag set on the document releases every rule of this approver's group on it."""
@@ -216,6 +270,7 @@ class FmcgSopException(models.Model):
             'approved_on': self.approved_on})
         for sibling in siblings:
             sibling.message_post(body=_("Released together with %s.", self.name))
+        siblings._fmcg_close_todos(_("Approved by %s", self.approved_by.name))
 
     def action_reject(self):
         self._decide('rejected')

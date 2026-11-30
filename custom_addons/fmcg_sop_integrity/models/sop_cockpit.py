@@ -214,6 +214,16 @@ class FmcgSopException(models.Model):
         return (singular if count == 1 else plural) % count
 
     @api.model
+    def _approvals_caption(self, requested):
+        caption = self._cockpit_caption(
+            len(requested), _("%d override waiting"), _("%d overrides waiting"))
+        todos = len(requested._fmcg_open_todos())
+        if todos:
+            caption += " \u00b7 " + self._cockpit_caption(
+                todos, _("%d to-do assigned"), _("%d to-dos assigned"))
+        return caption
+
+    @api.model
     def _cockpit_cards(self, money, requested):
         def money_card(key, title, part, singular, plural):
             records = self.env[part['model']].sudo().browse(part['ids'])
@@ -249,8 +259,7 @@ class FmcgSopException(models.Model):
              'model': 'product.template', 'ids': alerts.ids, 'avatars': self._initials(vendors)},
             {'key': 'approvals', 'title': _("Approvals queue"), 'value': len(requested),
              'display': str(len(requested)),
-             'caption': self._cockpit_caption(
-                 len(requested), _("%d override waiting"), _("%d overrides waiting")),
+             'caption': self._approvals_caption(requested),
              'model': 'fmcg.sop.exception', 'ids': requested.ids,
              'avatars': self._initials(requested.partner_id.mapped('name'))},
         ]
