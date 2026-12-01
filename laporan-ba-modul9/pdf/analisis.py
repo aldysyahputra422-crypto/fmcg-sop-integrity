@@ -312,17 +312,20 @@ def gambar_rating(tabel_rating: pd.DataFrame) -> Path:
 
 
 def gambar_pie(tabel_ringkas: pd.DataFrame) -> Path:
-    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+    fig, ax = plt.subplots(figsize=(7.4, 4.0))
     warna = {"positif": HIJAU, "netral": BIRU, "negatif": MERAH}
     data = tabel_ringkas["jumlah_ulasan"]
-    ax.pie(
+    wedges, _ = ax.pie(
         data.values,
-        labels=[f"{k}\n{v} ulasan\n({num(p)}%)"
-                for k, v, p in zip(data.index, data.values, tabel_ringkas["proporsi_persen"])],
         colors=[warna[k] for k in data.index],
         startangle=90,
-        textprops={"fontsize": 9.5},
         wedgeprops={"linewidth": 1, "edgecolor": "white"},
+    )
+    ax.legend(
+        wedges,
+        [f"{k.capitalize()} — {v} ulasan ({num(p)}%)"
+         for k, v, p in zip(data.index, data.values, tabel_ringkas["proporsi_persen"])],
+        loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=9.5, frameon=False,
     )
     ax.set_title("Proporsi Sentimen Ulasan Aston Hotel Batu Malang")
     fig.tight_layout()
@@ -415,12 +418,14 @@ def gambar_tren(tren: pd.DataFrame) -> Path:
     ax.set_axisbelow(True)
     for sisi in ("top", "right"):
         ax.spines[sisi].set_visible(False)
-    ax.legend(loc="upper right", fontsize=8, frameon=False, ncol=3)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.30),
+              fontsize=8.5, frameon=False, ncol=3)
     fig.tight_layout()
     return simpan(fig, "06_tren_bulanan.png")
 
 
-def render_konsol(baris: list[str], judul: str, nama: str) -> Path:
+def render_konsol(baris: list[str], judul: str, nama: str,
+                  sumber: str = "Google Colab") -> Path:
     """Menampilkan keluaran sel notebook sebagai tangkapan layar bergaya konsol."""
     n = max(len(baris), 4)
     tinggi_in = 0.205 * n + 1.00
@@ -437,7 +442,7 @@ def render_konsol(baris: list[str], judul: str, nama: str) -> Path:
                            facecolor=NAVY, edgecolor="none"))
     ax.text(0.014, 1 - bar / 2, judul, color="#ffffff", fontsize=9,
             family="DejaVu Sans", va="center")
-    ax.text(0.986, 1 - bar / 2, "Google Colab", color="#9fb3cc", fontsize=7.5,
+    ax.text(0.986, 1 - bar / 2, sumber, color="#9fb3cc", fontsize=7.5,
             family="DejaVu Sans", va="center", ha="right")
 
     atas = 1 - bar - (0.13 / tinggi_in)
@@ -641,7 +646,8 @@ def main() -> int:
     fig_ss2 = render_konsol(ss2, "1.7 - 2.3 Skoring Leksikon, Proporsi, Validasi",
                             "08_ss_colab_2.png")
     fig_ss3 = render_konsol(ss3, "3. Kesimpulan Otomatis Notebook", "09_ss_colab_3.png")
-    fig_apify = render_konsol(ss_apify, "Apify Console - review scraping", "10_ss_apify.png")
+    fig_apify = render_konsol(ss_apify, "Apify Console - review scraping", "10_ss_apify.png",
+                              sumber="Apify Console")
 
     # ---- 8. isi templat --------------------------------------------------- #
     aspek_top = tabel_aspek.iloc[0]
