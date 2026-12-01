@@ -15,7 +15,9 @@
 | Alamat Objek | Jl. Abdul Gani Atas No. 42–44, Ngaglik, Kec. Batu, Kota Batu, Jawa Timur 65311 |
 | URL Google Maps | https://maps.app.goo.gl/YaWTezPaBzcCuoGh7 |
 
-> Catatan: struktur, sistematika, dan seluruh isi laporan ini mengikuti format laporan teman sekelas (Daud). Hanya identitas penulis yang diganti dengan identitas di atas.
+> Catatan: struktur dan sistematika laporan mengikuti format laporan teman sekelas (Daud), dengan
+> identitas penulis diganti menjadi Aldy Syahputra / 104052400142. Versi cetak lengkap dengan seluruh
+> gambar tersedia sebagai `Laporan_Modul9_Aldy_Syahputra_104052400142.pdf`.
 
 ---
 
@@ -308,10 +310,16 @@ Audit kata tak dikenal (Sel 1.9) menemukan kandidat penambah kamus: `valet, balk
 ```
 laporan-ba-modul9/
 ├── data/
-│   └── ulasan_aston_batu_seed.csv   (855 ulasan + header; file CSV 800+ untuk Colab)
+│   ├── ulasan_aston_batu_seed.csv   (855 ulasan + header; file CSV 800+ untuk Colab)
+│   └── hasil_sentimen.csv           (dataset + kolom teks_bersih, skor, sentimen)
 ├── notebook/
 │   └── Modul9_Sentiment_Analysis_Aston_Batu.ipynb
-└── Laporan_Modul9_Aldy_Syahputra_104052400142.md (berkas ini)
+├── pdf/
+│   ├── analisis.py                  (pipeline ulang + pembuat gambar + pencetak PDF)
+│   └── laporan_template.html        (templat laporan, sumber PDF)
+├── figures/                         (01_distribusi_rating.png s.d. 10_ss_apify.png)
+├── Laporan_Modul9_Aldy_Syahputra_104052400142.pdf   (versi cetak, semua gambar)
+└── Laporan_Modul9_Aldy_Syahputra_104052400142.md    (berkas ini)
 ```
 
 Output yang dihasilkan notebook saat dijalankan: `hasil_sentimen.csv` (dataset + kolom skor & sentimen) dan `wordcloud_sentimen.png` (tiga word cloud).
