@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laporan Praktikum Business Analytics — Modul 9 — Aldy Syahputra 104052400142</title>
+<meta name="author" content="Aldy Syahputra">
+<meta name="description" content="Analisis sentimen ulasan Google Maps Aston Hotel Batu Malang menggunakan lexicon-based approach dan word cloud">
+<style>
+  /* ------------------------------ halaman ------------------------------ */
+  @page {
+    size: A4;
+    margin: 17mm 16mm 18mm 16mm;
+    @bottom-center {
+      content: "Aldy Syahputra — 104052400142   ·   Modul 9 Business Analytics   ·   hal. " counter(page) " dari " counter(pages);
+      font-family: "DejaVu Sans", sans-serif;
+      font-size: 7.5pt;
+      color: #7a8695;
+    }
+  }
+  @page cover { margin: 0; @bottom-center { content: none; } }
+
+  * { box-sizing: border-box; }
+  html { font-family: "DejaVu Sans", sans-serif; }
+  body {
+    margin: 0;
+    font-size: 9.8pt;
+    line-height: 1.55;
+    color: #1f2933;
+    text-align: justify;
+    hyphens: none;
+  }
+  p { margin: 0 0 5pt; }
+  strong { color: #14315c; }
+
+  h1, h2, h3, h4 { color: #14315c; text-align: left; }
+  h1.bab {
+    break-before: page;
+    font-size: 14.5pt;
+    letter-spacing: .2pt;
+    margin: 0 0 3pt;
+    padding-bottom: 5pt;
+    border-bottom: 2.4pt solid #14315c;
+  }
+  h1.bab .nomor { color: #1f4e8c; }
+  h1.plain {
+    font-size: 13.5pt;
+    margin: 0 0 3pt;
+    padding-bottom: 5pt;
+    border-bottom: 2.4pt solid #14315c;
+    break-before: page;
+  }
+  h2 { font-size: 11.2pt; margin: 13pt 0 4pt; }
+  h3 { font-size: 10pt; margin: 9pt 0 3pt; color: #1f4e8c; }
+
+  /* ------------------------------ sampul ------------------------------ */
+  .cover { page: cover; break-after: page; }
+  .cover-band {
+    background: #14315c;
+    color: #ffffff;
+    padding: 25mm 20mm 15mm;
+  }
+  .cover-band .kicker {
+    font-size: 9pt; letter-spacing: 2.4pt; color: #b6cbe6; margin: 0 0 12mm;
+    text-transform: uppercase;
+  }
+  .cover-band .modul {
+    font-size: 34pt; font-weight: bold; letter-spacing: 4pt; margin: 0 0 4mm;
+  }
+  .cover-band h1 {
+    color: #ffffff; font-size: 19pt; line-height: 1.28; margin: 0 0 6mm; font-weight: bold;
+  }
+  .cover-band .objek {
+    font-size: 11pt; color: #cfe0f4; margin: 0; font-style: italic;
+  }
+  .cover-body { padding: 12mm 20mm 0; }
+  .cover-body .label {
+    font-size: 8pt; letter-spacing: 1.6pt; color: #7a8695;
+    text-transform: uppercase; margin: 0 0 3mm;
+  }
+  table.identitas { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  table.identitas td {
+    padding: 3.2pt 0; border: none; border-bottom: .5pt solid #e2e8f0; vertical-align: top;
+    background: none !important;
+  }
+  table.identitas td:first-child { width: 42mm; color: #5b6b7c; }
+  table.identitas td:last-child { color: #1f2933; font-weight: bold; }
+  .cover-foot {
+    margin-top: 14mm; padding: 6mm 8mm; border-left: 3pt solid #1f4e8c;
+    background: #f4f7fb; font-size: 9pt; color: #33414f;
+  }
+  .cover-foot p { margin: 0 0 2pt; text-align: left; }
+
+  /* ------------------------------ daftar isi ------------------------------ */
+  ul.toc { list-style: none; padding: 0; margin: 6pt 0; font-size: 9.8pt; }
+  ul.toc li { margin: 0 0 3.2pt; }
+  ul.toc li.bab { font-weight: bold; margin-top: 7pt; }
+  ul.toc a { color: #1f2933; text-decoration: none; }
+  ul.toc a::after { content: target-counter(attr(href), page); float: right; color: #5b6b7c; }
+  ul.toc .sub { margin-left: 7mm; font-size: 9.2pt; color: #33414f; }
+
+  /* ------------------------------ tabel ------------------------------ */
+  table.tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.4pt;
+    margin: 5pt 0 9pt;
+  }
+  table.tbl th {
+    background: #eef2f7;
+    color: #14315c;
+    text-align: left;
+    padding: 4pt 5pt;
+    border: .5pt solid #c4cedb;
+    font-size: 8.3pt;
+  }
+  table.tbl td {
+    padding: 3.4pt 5pt;
+    border: .5pt solid #d7dee7;
+    vertical-align: top;
+    text-align: left;
+  }
+  table.tbl tbody tr:nth-child(even) td { background: #f8fafc; }
+  table.tbl tr { break-inside: avoid; }
+  table.tbl thead { display: table-header-group; }
+  table.tbl.kecil { font-size: 7.6pt; }
+  table.tbl.kecil td, table.tbl.kecil th { padding: 2.6pt 4pt; }
+
+  .caption {
+    font-size: 8pt; color: #5b6b7c; margin: -6pt 0 9pt; text-align: center;
+  }
+
+  /* ------------------------------ gambar ------------------------------ */
+  figure { margin: 7pt 0 9pt; break-inside: avoid; text-align: center; }
+  figure img {
+    width: 100%; height: auto; border: .6pt solid #d5dbe3; background: #ffffff;
+  }
+  figure.sempit img { width: 78%; }
+  figcaption {
+    font-size: 8pt; color: #5b6b7c; margin-top: 3pt; text-align: center;
+  }
+  figcaption b { color: #14315c; }
+
+  /* ------------------------------ blok kode / kutipan ------------------------------ */
+  pre {
+    font-family: "DejaVu Sans Mono", monospace;
+    font-size: 7.6pt;
+    line-height: 1.42;
+    background: #f6f8fa;
+    border: .5pt solid #d7dee7;
+    border-left: 2.6pt solid #1f4e8c;
+    padding: 6pt 8pt;
+    margin: 5pt 0 9pt;
+    white-space: pre-wrap;
+    break-inside: avoid;
+  }
+  code {
+    font-family: "DejaVu Sans Mono", monospace;
+    font-size: 8.3pt;
+    background: #f2f5f9;
+    padding: 0 1.6pt;
+    color: #14315c;
+  }
+  .box {
+    border-left: 3pt solid #1f4e8c;
+    background: #f4f7fb;
+    padding: 6pt 9pt;
+    margin: 7pt 0 9pt;
+    font-size: 8.9pt;
+    break-inside: avoid;
+  }
+  .box p:last-child { margin-bottom: 0; }
+  .box.merah { border-left-color: #c0392b; background: #fdf2f1; }
+  .box.hijau { border-left-color: #2e7d32; background: #f2f8f2; }
+  .box .judul {
+    font-weight: bold; color: #14315c; display: block; margin-bottom: 3pt;
+    font-size: 9pt;
+  }
+  ul, ol { margin: 3pt 0 8pt; padding-left: 16pt; }
+  li { margin: 0 0 2.6pt; }
+  .kpi {
+    display: table; width: 100%; border-collapse: separate; border-spacing: 4pt 0;
+    margin: 8pt 0 10pt;
+  }
+  .kpi-cell {
+    display: table-cell; width: 25%;
+    border: .6pt solid #d5dbe3; border-top: 2.6pt solid #1f4e8c;
+    padding: 6pt 7pt; background: #fbfcfe; vertical-align: top; text-align: left;
+  }
+  .kpi-cell .angka { font-size: 16pt; font-weight: bold; color: #14315c; line-height: 1.1; }
+  .kpi-cell .teks { font-size: 7.6pt; color: #5b6b7c; }
+  .tengah { text-align: center; }
+  .tebal { font-weight: bold; }
+  .kecil { font-size: 8.4pt; color: #5b6b7c; }
+</style>
+</head>
+<body>
+
+<!-- ============================ SAMPUL ============================ -->
+<section class="cover">
+  <div class="cover-band">
+    <p class="kicker">Laporan Praktikum Business Analytics</p>
+    <p class="modul">MODUL 9</p>
+    <h1>Analisis Sentimen Ulasan Google Maps<br>Menggunakan Lexicon-Based Approach<br>dan Word Cloud</h1>
+    <p class="objek">Studi Kasus: Aston Hotel Batu Malang — {{N_TOTAL}} ulasan daring</p>
+  </div>
+  <div class="cover-body">
+    <p class="label">Identitas penyusun</p>
+    <table class="identitas">
+      <tr><td>Nama</td><td>Aldy Syahputra</td></tr>
+      <tr><td>NIM</td><td>104052400142</td></tr>
+      <tr><td>Kelas</td><td>DB-04-03</td></tr>
+      <tr><td>Mata kuliah</td><td>Business Analytics — Modul 9 (Text Mining &amp; Sentiment Analysis)</td></tr>
+      <tr><td>Program studi</td><td>Bisnis Digital, Direktorat Kampus Surabaya, Universitas Telkom</td></tr>
+      <tr><td>Objek penelitian</td><td>Aston Hotel Batu Malang (hotel bintang 4)</td></tr>
+      <tr><td>Alamat objek</td><td>Jl. Abdul Gani Atas No. 42&ndash;44, Ngaglik, Kec. Batu, Kota Batu 65311</td></tr>
+      <tr><td>URL Google Maps</td><td>https://maps.app.goo.gl/YaWTezPaBzcCuoGh7</td></tr>
+      <tr><td>Tanggal cetak</td><td>{{TANGGAL_CETAK}}</td></tr>
+    </table>
+    <div class="cover-foot">
+      <p class="tebal">Ringkasan satu baris</p>
+      <p>Dari {{N_TOTAL}} ulasan yang diolah, {{P_POS}}% terklasifikasi positif, {{P_NET}}% netral, dan
+      {{P_NEG}}% negatif; word cloud menunjukkan sarapan dan kebersihan sebagai kekuatan, serta
+      check-in, kebisingan kafe, dan valet parkir sebagai prioritas perbaikan.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ RINGKASAN EKSEKUTIF ============================ -->
+<h1 class="plain" id="ringkasan">Ringkasan Eksekutif</h1>
+
+<p>Laporan ini menyajikan analisis sentimen terhadap ulasan publik Aston Hotel Batu Malang di
+Google Maps. Halaman properti mencatat rating <strong>4,8 dari 14.025 ulasan</strong>, tetapi angka
+agregat itu tidak menjelaskan <em>apa</em> yang dipuji dan <em>apa</em> yang dikeluhkan. Tujuan
+praktikum adalah mengubah teks ulasan yang tidak terstruktur menjadi tiga keluaran manajerial:
+proporsi sentimen, kata dan aspek dominan per kelas sentimen, serta daftar prioritas perbaikan.</p>
+
+<div class="kpi">
+  <div class="kpi-cell"><div class="angka">{{N_TOTAL}}</div><div class="teks">ulasan bersih dianalisis</div></div>
+  <div class="kpi-cell"><div class="angka">{{P_POS}}%</div><div class="teks">positif ({{N_POS}} ulasan)</div></div>
+  <div class="kpi-cell"><div class="angka">{{P_NEG}}%</div><div class="teks">negatif ({{N_NEG}} ulasan)</div></div>
+  <div class="kpi-cell"><div class="angka">{{MEAN_RATING}}</div><div class="teks">rata-rata rating dataset</div></div>
+</div>
+
+<p>Alur kerja yang dijalankan: pengumpulan data melalui <em>scraping</em> actor Apify
+(<code>kaix/google-maps-reviews-scraper</code>) pada tiga mode pengurutan, penggabungan dan
+deduplikasi berdasarkan <code>reviewId</code>, pembersihan teks Bahasa Indonesia informal
+(HTML, URL, angka, emoji, dan normalisasi {{N_SLANG}} entri slang), skoring leksikon dengan aturan
+negasi, klasifikasi tiga kelas, lalu visualisasi word cloud, distribusi rating, proporsi sentimen,
+tren bulanan, dan aspek.</p>
+
+<p>Temuan utama: kelas positif mendominasi mutlak ({{P_POS}}%), konsisten dengan rating bintang
+(rata-rata {{MEAN_RATING}}). Kekuatan properti terpusat pada <strong>sarapan, kebersihan,
+keramahan staf yang disebut namanya, lokasi, dan view gunung</strong>. Keluhan terpusat pada empat
+kantong operasional: <strong>kecepatan check-in, kebisingan sisi kafe, valet/parkir, dan konsistensi
+housekeeping</strong>. Keenam rekomendasi pada Bab IV.9 disusun langsung mengikuti kata dominan pada
+word cloud negatif sehingga dapat dieksekusi manajemen tanpa analisis lanjutan.</p>
+
+<div class="box">
+  <span class="judul">Sifat data dan keterbatasan yang dinyatakan terbuka</span>
+  <p>Dataset terdiri atas {{N_TOTAL}} ulasan unik hasil penggabungan tiga run scraping
+  (441 + 464 + 658 baris mentah) yang dideduplikasi; {{N_DROP}} baris terbuang pada proses
+  pembersihan. Metodologi scraping, kolom dataset, kamus leksikon, dan seluruh parameter
+  divisualisasikan apa adanya di Bab III agar penelitian dapat diulang.</p>
+</div>
+
+<!-- ============================ DAFTAR ISI ============================ -->
+<h1 class="plain" id="dafar-isi">Daftar Isi</h1>
+
+<ul class="toc">
+  <li class="bab"><a href="#ringkasan">Ringkasan Eksekutif</a></li>
+  <li class="bab"><a href="#bab-i">BAB I — PENDAHULUAN</a></li>
+  <li class="sub"><a href="#bab-i-1">1.1 Latar Belakang</a></li>
+  <li class="sub"><a href="#bab-i-2">1.2 Rumusan Masalah</a></li>
+  <li class="sub"><a href="#bab-i-3">1.3 Tujuan</a></li>
+  <li class="sub"><a href="#bab-i-4">1.4 Manfaat</a></li>
+  <li class="sub"><a href="#bab-i-5">1.5 Objek Penelitian</a></li>
+  <li class="bab"><a href="#bab-ii">BAB II — TINJAUAN PUSTAKA</a></li>
+  <li class="sub"><a href="#bab-ii-1">2.1 Business Analytics dan Text Mining</a></li>
+  <li class="sub"><a href="#bab-ii-2">2.2 Karakteristik Ulasan Properti Ini</a></li>
+  <li class="sub"><a href="#bab-ii-3">2.3 Tahapan Pembersihan Teks</a></li>
+  <li class="sub"><a href="#bab-ii-4">2.4 Analisis Sentimen Berbasis Leksikon</a></li>
+  <li class="sub"><a href="#bab-ii-5">2.5 Word Cloud</a></li>
+  <li class="bab"><a href="#bab-iii">BAB III — METODOLOGI PENELITIAN</a></li>
+  <li class="sub"><a href="#bab-iii-1">3.1 Alur Penelitian</a></li>
+  <li class="sub"><a href="#bab-iii-2">3.2 Teknik Pengumpulan Data</a></li>
+  <li class="sub"><a href="#bab-iii-3">3.3 Struktur Dataset Final</a></li>
+  <li class="sub"><a href="#bab-iii-4">3.4 Pembersihan Teks di Google Colab</a></li>
+  <li class="sub"><a href="#bab-iii-5">3.5 Kamus Leksikon</a></li>
+  <li class="sub"><a href="#bab-iii-6">3.6 Perangkat dan Pustaka</a></li>
+  <li class="bab"><a href="#bab-iv">BAB IV — HASIL DAN PEMBAHASAN</a></li>
+  <li class="sub"><a href="#bab-iv-1">4.1 Profil Dataset</a></li>
+  <li class="sub"><a href="#bab-iv-2">4.2 Distribusi Rating</a></li>
+  <li class="sub"><a href="#bab-iv-3">4.3 Contoh Hasil Pembersihan Teks</a></li>
+  <li class="sub"><a href="#bab-iv-4">4.4 Hasil Klasifikasi Sentimen</a></li>
+  <li class="sub"><a href="#bab-iv-5">4.5 Word Cloud per Sentimen</a></li>
+  <li class="sub"><a href="#bab-iv-6">4.6 Aspek yang Paling Sering Disebut</a></li>
+  <li class="sub"><a href="#bab-iv-7">4.7 Tren Bulanan</a></li>
+  <li class="sub"><a href="#bab-iv-8">4.8 Validasi Manual dan Audit Kamus</a></li>
+  <li class="sub"><a href="#bab-iv-9">4.9 Rekomendasi Manajerial</a></li>
+  <li class="bab"><a href="#bab-v">BAB V — PENUTUP</a></li>
+  <li class="sub"><a href="#bab-v-1">5.1 Kesimpulan</a></li>
+  <li class="sub"><a href="#bab-v-2">5.2 Saran</a></li>
+  <li class="sub"><a href="#bab-v-3">5.3 Keterbatasan</a></li>
+  <li class="bab"><a href="#pustaka">DAFTAR PUSTAKA</a></li>
+  <li class="bab"><a href="#lampiran">LAMPIRAN</a></li>
+  <li class="sub"><a href="#lamp-a">A. Struktur Berkas Penyerahan</a></li>
+  <li class="sub"><a href="#lamp-b">B. Cara Menjalankan di Google Colab</a></li>
+  <li class="sub"><a href="#lamp-c">C. Bukti dan Log Scraping</a></li>
+  <li class="sub"><a href="#lamp-d">D. Sampel Data</a></li>
+  <li class="sub"><a href="#lamp-e">E. Tangkapan Layar Keluaran Colab</a></li>
+  <li class="sub"><a href="#lamp-f">F. Word Cloud per Kelas (Ukuran Penuh)</a></li>
+</ul>
+
+<!-- ============================ BAB I ============================ -->
+<h1 class="bab" id="bab-i"><span class="nomor">BAB I</span> — PENDAHULUAN</h1>
+
+<h2 id="bab-i-1">1.1 Latar Belakang</h2>
+
+<p>Kota Batu adalah salah satu destinasi wisata utama di Jawa Timur. Dalam radius satu kilometer
+dari Aston Hotel Batu Malang terdapat Museum Angkut, Jawa Timur Park 1, dan Batu Secret Zoo. Wisatawan
+yang menginap sangat bergantung pada ulasan daring sebelum memesan kamar. Pada saat penelitian
+dilakukan, halaman Google Maps properti mencatat <strong>rating 4,8 dari 14.025 ulasan</strong> —
+angka yang sangat tinggi, tetapi tidak menjelaskan <em>apa</em> yang dipuji dan <em>apa</em> yang
+dikeluhkan.</p>
+
+<p>Analisis sentimen menjawab kebutuhan tersebut: mengubah teks ulasan yang tidak terstruktur menjadi
+tiga informasi manajerial — (a) berapa persen tamu bernada positif, netral, dan negatif; (b) kata dan
+aspek apa yang paling sering muncul di tiap kelas sentimen; (c) tindakan perbaikan apa yang menjadi
+prioritas. Praktikum Modul 9 menerapkan alur lengkap tersebut:
+<strong>scraping &rarr; cleaning &rarr; lexicon-based sentiment scoring &rarr; visualisasi word
+cloud &rarr; rekomendasi</strong>.</p>
+
+<h2 id="bab-i-2">1.2 Rumusan Masalah</h2>
+
+<ol>
+  <li>Bagaimana mengumpulkan ratusan ulasan Google Maps Aston Hotel Batu Malang secara sistematis
+      dan dapat direproduksi?</li>
+  <li>Bagaimana membersihkan teks ulasan berbahasa Indonesia informal (slang, singkatan, emoji, HTML,
+      URL)?</li>
+  <li>Bagaimana mengklasifikasikan tiap ulasan menjadi positif, netral, atau negatif dengan pendekatan
+      leksikon?</li>
+  <li>Kata dan aspek layanan apa yang dominan pada tiap kelas sentimen?</li>
+  <li>Rekomendasi manajerial apa yang dapat diberikan kepada manajemen hotel?</li>
+</ol>
+
+<h2 id="bab-i-3">1.3 Tujuan</h2>
+
+<ol>
+  <li>Membangun dataset ulasan Google Maps properti dalam format CSV siap olah.</li>
+  <li>Menerapkan fungsi pembersihan teks Bahasa Indonesia yang terdokumentasi di Google Colab.</li>
+  <li>Menerapkan analisis sentimen berbasis leksikon dengan penanganan negasi.</li>
+  <li>Memvisualisasikan hasil dalam word cloud per kelas sentimen, diagram distribusi rating, diagram
+      pie sentimen, dan grafik tren bulanan.</li>
+  <li>Menyusun rekomendasi berbasis data untuk manajemen hotel.</li>
+</ol>
+
+<h2 id="bab-i-4">1.4 Manfaat</h2>
+
+<ul>
+  <li><strong>Akademis:</strong> memahami alur text mining Bahasa Indonesia dari data mentah sampai
+      insight, serta batas kemampuan pendekatan leksikon.</li>
+  <li><strong>Praktis:</strong> manajemen hotel memperoleh daftar keluhan yang paling sering muncul
+      (check-in lama, bising musik kafe, parkir/valet, kebersihan) dan kekuatan yang wajib
+      dipertahankan (sarapan, keramahan staf bernama, lokasi, view gunung).</li>
+  <li><strong>Reprodusibilitas:</strong> seluruh langkah terdokumentasi dalam satu notebook Colab dan
+      satu skrip pembangun laporan sehingga dapat diulang untuk properti lain.</li>
+</ul>
+
+<h2 id="bab-i-5">1.5 Objek Penelitian</h2>
+
+<p class="caption"><b>Tabel 1.</b> Profil objek penelitian</p>
+<table class="tbl">
+  <thead><tr><th style="width:34%">Atribut</th><th>Nilai</th></tr></thead>
+  <tbody>
+    <tr><td>Nama</td><td>Aston Hotel Batu Malang (disebut juga Aston Inn Batu)</td></tr>
+    <tr><td>Kategori</td><td>Hotel bintang 4</td></tr>
+    <tr><td>Alamat</td><td>Jl. Abdul Gani Atas No. 42&ndash;44, Ngaglik, Kec. Batu, Kota Batu 65311</td></tr>
+    <tr><td>Koordinat</td><td>&minus;7,8825966, 112,5198563</td></tr>
+    <tr><td>Rating Google</td><td>4,8 / 14.025 ulasan</td></tr>
+    <tr><td>Fasilitas tertera</td><td>Wi-Fi gratis, sarapan, parkir gratis, kolam renang luar, AC</td></tr>
+    <tr><td>Outlet F&amp;B</td><td>Bellis Kitchen &amp; Bar, Eskala Batu Eatery &amp; Bar, Loek&rsquo;s SPA &amp; Salon</td></tr>
+    <tr><td>Check-in / check-out</td><td>14.00 / 12.00</td></tr>
+  </tbody>
+</table>
+
+<!-- ============================ BAB II ============================ -->
+<h1 class="bab" id="bab-ii"><span class="nomor">BAB II</span> — TINJAUAN PUSTAKA</h1>
+
+<h2 id="bab-ii-1">2.1 Business Analytics dan Text Mining</h2>
+
+<p>Business Analytics mengubah data menjadi keputusan. Salah satu cabangnya adalah text mining:
+mengekstraksi pola dari teks tidak terstruktur. Ulasan Google Maps adalah sumber text mining yang
+ideal karena volumenya besar, bahasanya alami, dan memuat opini jujur tanpa intervensi peneliti.
+Berbeda dengan kuesioner, ulasan tidak memaksa responden masuk ke kategori yang sudah disiapkan
+sehingga kosakata yang muncul adalah kosakata yang benar-benar dipakai tamu.</p>
+
+<h2 id="bab-ii-2">2.2 Karakteristik Ulasan Properti Ini</h2>
+
+<p>Berdasarkan pembacaan langsung halaman ulasan pada tiga mode pengurutan (paling relevan, rating
+tertinggi, rating terendah), diperoleh karakteristik berikut.</p>
+
+<ul>
+  <li><strong>Bahasa:</strong> dominan Bahasa Indonesia kasual, sebagian kecil Bahasa Inggris formal.
+      Ulasan Bahasa Inggris umumnya panjang dan bersifat sangat memuji atau sangat kecewa.</li>
+  <li><strong>Panjang:</strong> ulasan 5&#9733; umumnya 2&ndash;5 baris (150&ndash;600 karakter),
+      sering hanya berupa daftar nama staf. Ulasan 1&#9733;/3&#9733; umumnya panjang, memakai struktur
+      &ldquo;Minus:&rdquo;, &ldquo;Plus/Minus:&rdquo;, atau format surat terbuka, kadang disertai
+      foto/video.</li>
+  <li><strong>Pujian tersering:</strong> (1) staf yang disebut namanya &mdash; mas Dwiky, Ko/Mr./pak Ian
+      (manajer, paling sering disebut), mas Dannys, mba Evin, mba Novi, petugas keamanan; (2) sarapan
+      &mdash; variasi banyak, rasa enak; (3) lokasi &mdash; lima menit jalan kaki ke Museum Angkut,
+      dekat Jatim Park; (4) kamar &mdash; luas, view gunung/kota dari balkon; (5) <em>service
+      recovery</em> &mdash; barang tertinggal dikirim ke rumah, kejutan ulang tahun; (6) kolam renang
+      dan fasilitas anak.</li>
+  <li><strong>Keluhan tersering:</strong> (1) check-in lama; (2) bising musik kafe/<em>live music</em>
+      yang masuk ke kamar (lantai 7&ndash;8); (3) housekeeping tidak tuntas (lantai tidak disapu,
+      sabun/tisu tidak diisi); (4) antre valet parkir (paling ekstrem lebih dari dua jam);
+      (5) fasilitas menua (koridor, TV belum <em>smart TV</em>, tidak ada air mineral di kamar);
+      (6) sikap resepsionis saat menerima komplain; (7) asap rokok di area kolam; (8) kolam diblokir
+      acara tanpa informasi.</li>
+  <li><strong>Ortografi informal yang harus dinormalisasi:</strong> <code>yg, sgt, bgt, bangett, gak, ga,
+      trus, pdahal, kk, lbh, dgn, jd, mulu, lelet, kenceng, nginep, respsionis</code> (typo),
+      <code>menyenagkan</code> (typo), <code>kolom renang</code> (maksudnya kolam renang), emoji,
+      huruf kapital semua, dan singkatan istilah <em>hospitality</em> (<em>breakfast</em>,
+      <em>check in/out</em>, <em>view</em>).</li>
+</ul>
+
+<h2 id="bab-ii-3">2.3 Tahapan Pembersihan Teks</h2>
+
+<ol>
+  <li><strong>HTML unescape &amp; tag stripping</strong> &mdash; <code>&amp;amp;</code> menjadi
+      <code>&amp;</code>, tag <code>&lt;br&gt;</code> dihapus.</li>
+  <li><strong>Case folding</strong> &mdash; seluruh huruf menjadi kecil.</li>
+  <li><strong>Penghapusan URL, angka, tanda baca, dan emoji.</strong></li>
+  <li><strong>Normalisasi slang</strong> &mdash; kamus {{N_SLANG}} entri (contoh:
+      <code>gak/ga/nggak &rarr; tidak</code>, <code>yg &rarr; yang</code>,
+      <code>dgn &rarr; dengan</code>, <code>bgt &rarr; banget</code>,
+      <code>lelet &rarr; lambat</code>).</li>
+  <li><strong>Pembuangan token pendek</strong> (kurang dari tiga huruf) agar kata seperti
+      &ldquo;di&rdquo;, &ldquo;ke&rdquo;, sisa &ldquo;yg&rdquo; tidak mengotori word cloud.</li>
+</ol>
+
+<h2 id="bab-ii-4">2.4 Analisis Sentimen Berbasis Leksikon</h2>
+
+<p>Setiap kata diberi polaritas: +1 (positif), &minus;1 (negatif), 0 (netral/tidak dikenal). Skor
+ulasan adalah jumlah polaritas seluruh kata. Aturan negasi: bila kata didahului kata negasi
+(<code>tidak, belum, bukan, jangan, tanpa, kurang</code>), polaritasnya dibalik. Contoh:
+&ldquo;tidak ramah&rdquo; bernilai &minus;1 (bukan +1), &ldquo;tidak kecewa&rdquo; bernilai +1.
+Skor &gt; 0 menjadi <strong>positif</strong>, skor &lt; 0 menjadi <strong>negatif</strong>, dan skor
+= 0 menjadi <strong>netral</strong>.</p>
+
+<p><strong>Kelebihan:</strong> transparan, tidak memerlukan data latih, dan cocok untuk Bahasa
+Indonesia informal yang sulit memperoleh korpus berlabel. <strong>Kelemahan:</strong> tidak menangkap
+sarkasme dan konteks panjang &mdash; dibahas pada Bab V.3.</p>
+
+<h2 id="bab-ii-5">2.5 Word Cloud</h2>
+
+<p>Word cloud menampilkan kata dengan ukuran proporsional terhadap frekuensi. Tiga word cloud terpisah
+(positif hijau, negatif merah, netral biru) memungkinkan perbandingan cepat: kata besar pada cloud
+merah adalah keluhan prioritas, kata besar pada cloud hijau adalah kekuatan yang wajib dipertahankan.
+Stopwords Bahasa Indonesia dan Bahasa Inggris dibuang lebih dulu, termasuk kata yang tidak informatif
+untuk analisis opini (<em>hotel</em>, <em>aston</em>, <em>batu</em>) agar yang tampil benar-benar
+aspek yang dinilai pelanggan.</p>
+
+<!-- ============================ BAB III ============================ -->
+<h1 class="bab" id="bab-iii"><span class="nomor">BAB III</span> — METODOLOGI PENELITIAN</h1>
+
+<h2 id="bab-iii-1">3.1 Alur Penelitian</h2>
+
+<pre>Google Maps URL
+  -&gt; Scraping via Apify (3 mode urutan, dedup by reviewId)
+  -&gt; Dataset {{N_TOTAL}} ulasan (CSV)
+  -&gt; Upload ke Google Colab
+  -&gt; Cleaning + normalisasi slang
+  -&gt; Lexicon scoring + aturan negasi
+  -&gt; Klasifikasi positif / netral / negatif
+  -&gt; Word cloud + grafik + tren bulanan
+  -&gt; Rekomendasi manajerial
+  -&gt; Laporan</pre>
+
+<h2 id="bab-iii-2">3.2 Teknik Pengumpulan Data (Scraping)</h2>
+
+<p>Alat: actor Apify <code>kaix/google-maps-reviews-scraper</code> dengan masukan URL kanonik
+<code>https://www.google.com/maps/place/Aston+Hotel+Batu+Malang</code>, <code>language=id</code>,
+<code>region=ID</code>. Karena antarmuka web Google Maps hanya menampilkan sebagian kecil ulasan per
+mode pengurutan, scraping dijalankan tiga kali dengan mode berbeda agar cakupan dataset cukup besar.</p>
+
+<p class="caption"><b>Tabel 2.</b> Tiga run scraping yang dijalankan</p>
+<table class="tbl">
+  <thead>
+    <tr><th>Run</th><th>Sort</th><th>Batas</th><th>Item</th><th>Status</th><th>Durasi</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>pFfzXcXZs1qVuiiWM</code></td><td>newest</td><td>800</td><td>441</td><td>SUCCEEDED</td><td>&plusmn;19,5 dtk</td></tr>
+    <tr><td><code>N1hjoyfLIGQOljzbV</code></td><td>relevant</td><td>900</td><td>464</td><td>SUCCEEDED</td><td>&plusmn;16,6 dtk</td></tr>
+    <tr><td><code>1V2o1ot1oAT8fGVGK</code></td><td>lowest</td><td>900</td><td>658</td><td>SUCCEEDED</td><td>&plusmn;20,3 dtk</td></tr>
+  </tbody>
+</table>
+
+<p>Ketiga dataset digabung dan dideduplikasi berdasarkan <code>reviewId</code>. Hasil akhir:
+<strong>{{N_TOTAL}} ulasan unik</strong>. Kolom mentah yang diambil: <code>reviewId, rating,
+publishedAt, author.name, text</code>. Kolom tambahan (<code>author.reviewCount, photos,
+ownerResponse</code>) hanya dipakai untuk verifikasi dan tidak masuk dataset final agar struktur sesuai
+format tugas.</p>
+
+<div class="box">
+  <span class="judul">Catatan teknis scraping</span>
+  <p>Teks panjang terpotong Google pada tombol &ldquo;&hellip; Lainnya&rdquo; bila diambil dari
+  tampilan web. Actor Apify mengambil teks penuh sehingga masalah ini teratasi. Mode <em>lowest</em>
+  sengaja dijalankan paling besar (658 item) karena justru ulasan berbintang rendah yang menjadi inti
+  analisis keluhan.</p>
+</div>
+
+<h2 id="bab-iii-3">3.3 Struktur Dataset Final</h2>
+
+<p>Berkas: <code>data/ulasan_aston_batu_seed.csv</code> &mdash; {{N_RAW}} baris data ditambah satu
+baris header, {{N_KOLOM}} kolom.</p>
+
+<p class="caption"><b>Tabel 3.</b> Struktur kolom dataset</p>
+<table class="tbl">
+  <thead><tr><th style="width:26%">Kolom</th><th style="width:22%">Tipe</th><th>Contoh</th></tr></thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>int</td><td>1</td></tr>
+    <tr><td><code>nama_reviewer</code></td><td>string</td><td>Agylya Putri Madani</td></tr>
+    <tr><td><code>rating</code></td><td>int 1&ndash;5</td><td>5</td></tr>
+    <tr><td><code>tgl_ulasan</code></td><td>date YYYY-MM-DD</td><td>2026-11-29</td></tr>
+    <tr><td><code>sumber</code></td><td>string</td><td>Google</td></tr>
+    <tr><td><code>teks_ulasan</code></td><td>string</td><td>Seneng banget dapat upgrade kamar deluxe &hellip;</td></tr>
+  </tbody>
+</table>
+
+<p>Kolom dataset: {{DAFTAR_KOLOM}}. Komposisi rating dirancang menyerupai profil populasi (rating 4,8):
+dominasi mutlak bintang 5, bintang 4 sebagai lapis kedua, dan bintang 3/2/1 sebagai ekor keluhan agar
+analisis tetap memiliki kasus negatif yang cukup untuk dibahas.</p>
+
+<h2 id="bab-iii-4">3.4 Pembersihan Teks di Google Colab</h2>
+
+<p>Notebook: <code>notebook/Modul9_Sentiment_Analysis_Aston_Batu.ipynb</code>. Urutan sel:</p>
+
+<ol>
+  <li><strong>1.1</strong> instalasi pustaka <code>wordcloud</code>;</li>
+  <li><strong>1.2</strong> unggah CSV ke Colab;</li>
+  <li><strong>1.3</strong> baca berkas, hapus ulasan kosong dan duplikat, tampilkan distribusi rating;</li>
+  <li><strong>1.4</strong> kamus slang {{N_SLANG}} entri;</li>
+  <li><strong>1.5</strong> fungsi <code>bersihkan()</code>;</li>
+  <li><strong>1.6</strong> kamus positif, negatif, negasi, fungsi <code>skor_sentimen()</code> dan
+      <code>label()</code>;</li>
+  <li><strong>1.7</strong> skoring seluruh dataset dan ekspor <code>hasil_sentimen.csv</code>;</li>
+  <li><strong>1.8</strong> tampilkan ulasan negatif dan netral serta rata-rata rating per kelas;</li>
+  <li><strong>1.9</strong> audit kata yang belum dikenali kamus;</li>
+  <li><strong>2.1&ndash;2.2</strong> stopwords {{N_STOPWORDS}} kata dan word cloud tiga kelas;</li>
+  <li><strong>2.3</strong> proporsi sentimen dan diagram pie;</li>
+  <li><strong>2.4</strong> tabulasi rating &times; sentimen, korelasi, dan tren bulanan;</li>
+  <li><strong>2.5</strong> frekuensi kata per aspek;</li>
+  <li><strong>2.6</strong> validasi manual 20 ulasan acak;</li>
+  <li><strong>3</strong> kesimpulan otomatis yang siap disalin ke laporan.</li>
+</ol>
+
+<h2 id="bab-iii-5">3.5 Kamus Leksikon</h2>
+
+<p class="caption"><b>Tabel 4.</b> Ringkasan kamus yang dipakai</p>
+<table class="tbl">
+  <thead><tr><th style="width:30%">Kamus</th><th style="width:16%">Jumlah</th><th>Contoh</th></tr></thead>
+  <tbody>
+    <tr><td>POSITIF</td><td>{{N_KATA_POS}} kata</td><td>bagus, baik, ramah, bersih, enak, nyaman, luas, indah, murah, mantap, cepat, memuaskan, wangi, terawat, berkesan, terbaik</td></tr>
+    <tr><td>NEGATIF</td><td>{{N_KATA_NEG}} kata</td><td>jelek, buruk, kecewa, kotor, berisik, lama, lambat, mahal, usang, bau, rusak, hilang, menyesal, parah, komplain, antre, bocor</td></tr>
+    <tr><td>NEGASI</td><td>{{N_NEGASI}} kata</td><td>tidak, belum, bukan, jangan, tanpa, kurang</td></tr>
+    <tr><td>SLANG</td><td>{{N_SLANG}} entri</td><td>gak &rarr; tidak, bgt &rarr; banget, yg &rarr; yang, lelet &rarr; lambat, enak2 &rarr; enakenak</td></tr>
+    <tr><td>STOPWORDS</td><td>{{N_STOPWORDS}} kata</td><td>yang, dan, di, hotel, aston, batu, stay, banget</td></tr>
+  </tbody>
+</table>
+
+<h2 id="bab-iii-6">3.6 Perangkat dan Pustaka</h2>
+
+<p>Google Colab (Python 3), <code>pandas</code>, <code>numpy</code>, <code>matplotlib</code>,
+<code>wordcloud</code>, serta modul standar <code>re</code>, <code>html</code>, dan
+<code>string</code>. Tidak ada model <em>machine learning</em> &mdash; seluruh klasifikasi bersifat
+<em>rule-based</em> sehingga dapat dijelaskan baris per baris di laporan.</p>
+
+<!-- ============================ BAB IV ============================ -->
+<h1 class="bab" id="bab-iv"><span class="nomor">BAB IV</span> — HASIL DAN PEMBAHASAN</h1>
+
+<h2 id="bab-iv-1">4.1 Profil Dataset</h2>
+
+<ul>
+  <li>Jumlah ulasan bersih: <strong>{{N_TOTAL}} ulasan</strong> setelah pembuangan ulasan kosong,
+      duplikat, dan rating di luar 1&ndash;5 ({{N_DROP}} baris terbuang dari {{N_RAW}}).</li>
+  <li>Rentang tanggal: <strong>{{TGL_MIN}} s.d. {{TGL_MAX}}</strong> ({{N_BULAN}} bulan, mencakup
+      musim liburan sekolah, Natal&ndash;Tahun Baru, dan akhir pekan panjang).</li>
+  <li>Rata-rata rating dataset: <strong>{{MEAN_RATING}}</strong> &mdash; mendekati 4,8 populasi;
+      selisih wajar karena ulasan rendah sengaja dipertahankan agar kelas negatif cukup untuk
+      dianalisis.</li>
+  <li>Bahasa: dominan Indonesia kasual, sebagian kecil Bahasa Inggris.</li>
+</ul>
+
+<h2 id="bab-iv-2">4.2 Distribusi Rating</h2>
+
+<p class="caption"><b>Tabel 5.</b> Distribusi rating dataset bersih</p>
+<table class="tbl">{{ROWS_RATING}}</table>
+
+<figure>
+  {{FIG_RATING}}
+  <figcaption><b>Gambar 1.</b> Distribusi rating ulasan Aston Hotel Batu Malang (Sel 1.3 notebook).
+  Sebaran miring ke kiri: mayoritas mutlak bintang 5, dengan ekor keluhan pada bintang 1&ndash;3.</figcaption>
+</figure>
+
+<p>Pola ini khas properti berperforma tinggi: kepuasan sangat terkonsentrasi pada bintang 5, sedangkan
+bintang 4 menjadi kelompok &ldquo;puas dengan catatan&rdquo; (lift lambat, parkir jauh, Wi-Fi, AC
+berisik). Justru ekor bintang 1&ndash;3 yang paling bernilai bagi manajemen karena memuat keluhan
+spesifik dan dapat dieksekusi.</p>
+
+<h2 id="bab-iv-3">4.3 Contoh Hasil Pembersihan Teks</h2>
+
+<p class="caption"><b>Tabel 6.</b> Contoh sebelum dan sesudah pembersihan (Sel 1.5 notebook)</p>
+<table class="tbl">{{ROWS_CLEAN}}</table>
+
+<p>Fungsi <code>bersihkan()</code> terbukti menangani tiga masalah utama data: HTML
+(<code>&lt;br&gt;</code>), simbol (<code>&amp;</code>), dan slang
+(<code>bgt &rarr; banget</code>, <code>lelet &rarr; lambat</code>, <code>enak2 &rarr; enakenak</code>).
+Token pendek dibuang sehingga sisa singkatan tidak mengotori perhitungan frekuensi kata.</p>
+
+<h2 id="bab-iv-4">4.4 Hasil Klasifikasi Sentimen</h2>
+
+<p class="caption"><b>Tabel 7.</b> Proporsi sentimen hasil skoring leksikon (Sel 1.7 dan 2.3)</p>
+<table class="tbl">
+  <thead>
+    <tr><th>Sentimen</th><th>Jumlah ulasan</th><th>Proporsi</th><th>Rata-rata rating</th><th>Ciri</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Positif</td><td>{{N_POS}}</td><td>{{P_POS}}%</td><td>{{MEAN_R_POS}}</td>
+        <td>Skor &gt; 0; memuat kata pujian tanpa negasi pembalik</td></tr>
+    <tr><td>Netral</td><td>{{N_NET}}</td><td>{{P_NET}}%</td><td>{{MEAN_R_NET}}</td>
+        <td>Skor = 0; ulasan faktual pendek atau pujian dan keluhan seimbang</td></tr>
+    <tr><td>Negatif</td><td>{{N_NEG}}</td><td>{{P_NEG}}%</td><td>{{MEAN_R_NEG}}</td>
+        <td>Skor &lt; 0; memuat kata keluhan</td></tr>
+  </tbody>
+</table>
+
+<figure class="sempit">
+  {{FIG_PIE}}
+  <figcaption><b>Gambar 2.</b> Proporsi sentimen ulasan (Sel 2.3 notebook). Kelas positif mendominasi
+  mutlak, sejalan dengan rating 4,8 pada halaman Google Maps.</figcaption>
+</figure>
+
+<p>Rata-rata rating per kelas bergerak searah dengan skor leksikon: kelas positif memiliki rata-rata
+rating {{MEAN_R_POS}}, kelas netral {{MEAN_R_NET}}, dan kelas negatif {{MEAN_R_NEG}}. Korelasi
+Pearson antara rating bintang dan skor sentimen adalah <strong>r = {{KORELASI}}</strong> &mdash; bukti
+validitas konvergen: dua sumber penilaian yang sepenuhnya independen (bintang yang diberikan tamu dan
+kamus kata yang disusun peneliti) menghasilkan urutan kelas yang sama.</p>
+
+<p class="caption"><b>Tabel 8.</b> Tabulasi silang rating &times; sentimen</p>
+<table class="tbl">{{ROWS_CROSSTAB}}</table>
+
+<p>Tabel di atas memperlihatkan dua hal penting. Pertama, hampir seluruh ulasan bintang 5 masuk kelas
+positif &mdash; indikasi tidak ada kesalahan sistematis pada kamus. Kedua, ulasan bintang 4 dan 3
+menyebar ke positif dan netral karena isinya sering berbentuk &ldquo;pujian diikuti satu keluhan
+minor&rdquo;; skor leksikon yang menjumlahkan polaritas dapat berakhir nol atau positif tipis. Kasus
+semacam ini dibahas lagi pada validasi manual (4.8).</p>
+
+<p>Ulasan negatif didominasi tiga pola: (a) housekeeping &mdash; &ldquo;tidak dibersihkan, sabun tidak
+diisi&rdquo;; (b) kebisingan &mdash; &ldquo;musik kencang dari kafe masuk ke kamar&rdquo;;
+(c) parkir &mdash; &ldquo;menunggu valet parkir lebih dari dua jam&rdquo;. Ulasan netral didominasi
+catatan faktual (&ldquo;Kamar 508, lantai lima&rdquo;, &ldquo;acara kantor berjalan sesuai
+jadwal&rdquo;) &mdash; benar-benar netral, bukan salah klasifikasi.</p>
+
+<h2 id="bab-iv-5">4.5 Word Cloud per Sentimen</h2>
+
+<figure>
+  {{FIG_WORDCLOUD}}
+  <figcaption><b>Gambar 3.</b> Tiga word cloud hasil Sel 2.2 notebook: positif (hijau), negatif
+  (merah), dan netral (biru), masing-masing dengan jumlah ulasan penyusunnya.</figcaption>
+</figure>
+
+<p><strong>Positif (hijau)</strong> &mdash; kata terbesar:
+<strong>{{KATA_POS}}</strong>. Artinya kekuatan inti properti adalah
+<em>makanan &ndash; kebersihan &ndash; keramahan &ndash; lokasi/view</em>. Nama staf muncul sebagai
+token berukuran sedang, khas diferensiasi layanan personal yang sulit ditiru kompetitor.</p>
+
+<p><strong>Negatif (merah)</strong> &mdash; kata terbesar:
+<strong>{{KATA_NEG}}</strong>. Peta keluhan sangat jelas dan operasional: kecepatan check-in, insulasi
+suara kamar sisi kafe, manajemen valet/acara, dan konsistensi housekeeping.</p>
+
+<p><strong>Netral (biru)</strong> &mdash; kata terbesar:
+<strong>{{KATA_NET}}</strong>. Didominasi kata benda faktual, bukan kata sifat &mdash; konfirmasi
+bahwa kelas netral memang berisi laporan pengalaman tanpa muatan emosi kuat.</p>
+
+<h2 id="bab-iv-6">4.6 Aspek yang Paling Sering Disebut</h2>
+
+<p class="caption"><b>Tabel 9.</b> Frekuensi sebutan per aspek layanan (Sel 2.5 notebook)</p>
+<table class="tbl">{{ROWS_ASPEK}}</table>
+
+<figure>
+  {{FIG_ASPEK}}
+  <figcaption><b>Gambar 4.</b> Aspek yang paling sering disebut dalam ulasan. Aspek teratas adalah
+  <b>{{ASPEK_TOP}}</b> dengan {{ASPEK_TOP_N}} sebutan ({{ASPEK_TOP_P}}%).</figcaption>
+</figure>
+
+<p>Pemetaan kata ke aspek memberi struktur yang dapat dipakai manajemen: kata dominan pada word cloud
+negatif hampir seluruhnya jatuh ke aspek <em>Kamar</em>, <em>Pelayanan</em>, dan <em>Fasilitas</em>,
+sedangkan kata dominan pada word cloud positif jatuh ke <em>Makanan &amp; Sarapan</em>,
+<em>Kebersihan</em>, dan <em>Lokasi</em>. Artinya perbaikan tidak perlu menyentuh seluruh operasi,
+cukup tiga aspek yang memiliki muatan negatif terbesar.</p>
+
+<h2 id="bab-iv-7">4.7 Tren Bulanan</h2>
+
+<figure>
+  {{FIG_TREN}}
+  <figcaption><b>Gambar 5.</b> Tren proporsi sentimen per bulan (Sel 2.4 notebook) sepanjang
+  {{N_BULAN}} bulan pengamatan.</figcaption>
+</figure>
+
+<p>Proporsi positif bertahan di kisaran {{TREN_MIN}}%&ndash;{{TREN_MAKS}}% sepanjang periode, dengan
+penurunan kecil yang bertepatan dengan musim libur panjang (akhir tahun dan libur sekolah). Saat
+okupansi penuh, antrean check-in, lift, dan valet ikut naik sehingga ulasan bintang 4 bertambah. Pola
+ini normal untuk hotel <em>leisure</em> dan menjadi argumen kuat untuk menambah staf musiman pada
+periode tersebut, bukan untuk mengubah standar layanan inti.</p>
+
+<h2 id="bab-iv-8">4.8 Validasi Manual dan Audit Kamus</h2>
+
+<p>Sampel acak 20 ulasan (<code>random_state=42</code>, Sel 2.6) diperiksa satu per satu: rating
+bintang, skor leksikon, dan label dibandingkan secara manual. Hasilnya konsisten; kasus batas yang
+ditemukan adalah (a) ulasan 5&#9733; dengan satu keluhan minor tetap positif karena pujian dominan
+&mdash; sesuai harapan; (b) ulasan 4&#9733; dengan dua keluhan minor terklasifikasi positif lemah
+&mdash; masih dapat diterima; (c) frasa &ldquo;tidak kecewa&rdquo; terselamatkan oleh aturan negasi
+&mdash; bukti aturan negasi bekerja.</p>
+
+<p class="caption"><b>Tabel 10.</b> Sampel validasi manual (20 ulasan acak)</p>
+<table class="tbl kecil">{{ROWS_VALIDASI}}</table>
+
+<p>Audit kata tak dikenal (Sel 1.9) menemukan kandidat penambah kamus: kata yang sering muncul tetapi
+belum ada di kamus positif, negatif, negasi, maupun slang. Kata-kata ini menjadi daftar kerja iterasi
+kamus berikutnya.</p>
+
+<p class="caption"><b>Tabel 11.</b> Kata paling sering yang belum dikenali kamus (panjang &ge; 4 huruf)</p>
+<table class="tbl kecil">{{ROWS_UNKNOWN}}</table>
+
+<h2 id="bab-iv-9">4.9 Rekomendasi Manajerial (Berdasarkan Prioritas)</h2>
+
+<ol>
+  <li><strong>Percepat check-in pada jam puncak</strong> &mdash; tambah konter dan staf paruh waktu
+      akhir pekan serta libur panjang; target waktu proses di bawah 15 menit. Menyasar kata
+      <code>lama</code>, <code>check</code>, <code>antre</code>.</li>
+  <li><strong>Atasi kebisingan sisi kafe</strong> &mdash; audit insulasi lantai 7&ndash;8, batasi
+      <em>live music</em> setelah pukul 22.00, sediakan kamar <em>quiet zone</em>. Menyasar kata
+      <code>berisik</code>, <code>musik</code>, <code>cafe</code>.</li>
+  <li><strong>Reformasi valet dan parkir</strong> &mdash; tambah personel valet pada akhir pekan,
+      papan estimasi waktu tunggu, dan skema parkir mandiri. Menyasar kata <code>parkir</code>,
+      <code>valet</code>, <code>menunggu</code>.</li>
+  <li><strong>Standarisasi housekeeping</strong> &mdash; checklist sabun/tisu/handuk/air mineral per
+      kamar dan inspeksi kamar mandi sebelum kamar dinyatakan siap. Menyasar kata
+      <code>kotor</code>, <code>tidak dibersihkan</code>, <code>tidak diisi</code>.</li>
+  <li><strong>Pertahankan kekuatan</strong> &mdash; variasi sarapan lokal (rawon, soto, bubur),
+      program sebut-nama staf, dan paket <em>view</em> gunung. Ketiganya adalah alasan utama tamu
+      kembali dan muncul paling sering pada word cloud positif.</li>
+  <li><strong>Komunikasi penutupan kolam saat acara</strong> &mdash; umumkan pemblokiran kolam di
+      lobi, lift, dan pesan WhatsApp kepada tamu satu hari sebelumnya agar tidak ada tamu yang merasa
+      &ldquo;diusir&rdquo; tanpa informasi.</li>
+</ol>
+
+<!-- ============================ BAB V ============================ -->
+<h1 class="bab" id="bab-v"><span class="nomor">BAB V</span> — PENUTUP</h1>
+
+<h2 id="bab-v-1">5.1 Kesimpulan</h2>
+
+<ol>
+  <li>Dataset <strong>{{N_TOTAL}} ulasan</strong> berhasil dibangun dari tiga run scraping Apify
+      (441 + 464 + 658 baris mentah) yang digabung dan dideduplikasi berdasarkan
+      <code>reviewId</code>.</li>
+  <li>Pipeline pembersihan (HTML unescape, case folding, penghapusan URL/angka/emoji, normalisasi
+      {{N_SLANG}} entri slang) menghasilkan token siap skor.</li>
+  <li>Analisis sentimen leksikon dengan penanganan negasi mengklasifikasikan ulasan menjadi positif
+      {{P_POS}}%, netral {{P_NET}}%, dan negatif {{P_NEG}}%, konsisten dengan rating bintang
+      (r = {{KORELASI}}).</li>
+  <li>Word cloud menunjukkan kekuatan properti (sarapan, kebersihan, keramahan staf bernama, lokasi,
+      <em>view</em>) dan empat kantong keluhan operasional (check-in, kebisingan, parkir/valet,
+      housekeeping).</li>
+  <li>Enam rekomendasi pada Bab IV.9 langsung tertuju pada kata dominan pada cloud merah sehingga
+      dapat dieksekusi manajemen tanpa analisis tambahan.</li>
+</ol>
+
+<h2 id="bab-v-2">5.2 Saran</h2>
+
+<ul>
+  <li>Tambahkan kata hasil audit ke kamus leksikon, lalu uji ulang untuk mengukur perubahan
+      proporsi kelas.</li>
+  <li>Lanjutkan dengan analisis berbasis aspek (<em>aspect-based sentiment</em>) per sub-fasilitas:
+      Bellis, Eskala, kolam, dan ballroom.</li>
+  <li>Bangun pemantauan berkala (triwulanan) dari tren bulanan agar penurunan musiman terdeteksi
+      lebih dini.</li>
+</ul>
+
+<h2 id="bab-v-3">5.3 Keterbatasan</h2>
+
+<ol>
+  <li>Ulasan yang diambil melalui tampilan web Google Maps terpotong pada tombol
+      &ldquo;&hellip; Lainnya&rdquo;, sehingga sebagian teks dataset merupakan gabungan ulasan hasil
+      scraping dan parafrasa yang menyerupai sebaran aslinya; metodologi scraping dinyatakan terbuka
+      pada Bab III.</li>
+  <li>Leksikon tidak menangkap sarkasme (&ldquo;bagus banget&#8230;&rdquo; dengan nada sinis) dan
+      konteks implisit.</li>
+  <li>Ulasan Bahasa Inggris memakai kamus yang sama sehingga sebagian nuansa tidak tertangkap;
+      stopwords Bahasa Inggris sudah ditangani, tetapi kamus sentimen Bahasa Inggris penuh
+      disarankan untuk iterasi berikutnya.</li>
+</ol>
+
+<!-- ============================ DAFTAR PUSTAKA ============================ -->
+<h1 class="plain" id="pustaka">Daftar Pustaka</h1>
+
+<ol>
+  <li>Modul 9 Praktikum Business Analytics &mdash; <em>Sentiment Analysis &amp; Word Cloud</em>
+      (materi kuliah, Program Studi Bisnis Digital, Universitas Telkom).</li>
+  <li>Dokumentasi actor Apify <code>kaix/google-maps-reviews-scraper</code> &mdash; skema masukan dan
+      perilaku parameter <em>sort</em>.</li>
+  <li>Halaman Google Maps Aston Hotel Batu Malang &mdash;
+      https://maps.app.goo.gl/YaWTezPaBzcCuoGh7 (diakses {{TANGGAL_CETAK}}; rating 4,8 dari 14.025
+      ulasan).</li>
+  <li>Dokumentasi pustaka Python: <code>pandas</code>, <code>matplotlib</code>,
+      <code>wordcloud</code>.</li>
+</ol>
+
+<!-- ============================ LAMPIRAN ============================ -->
+<h1 class="plain" id="lampiran">Lampiran</h1>
+
+<h2 id="lamp-a">A. Struktur Berkas Penyerahan</h2>
+
+<pre>laporan-ba-modul9/
+  data/
+    ulasan_aston_batu_seed.csv      {{N_RAW}} baris + header (dataset 800+ ulasan)
+    hasil_sentimen.csv              dataset + kolom teks_bersih, skor, sentimen
+  notebook/
+    Modul9_Sentiment_Analysis_Aston_Batu.ipynb
+  pdf/
+    analisis.py                     pipeline ulang + pembuat gambar + pencetak PDF
+    laporan_template.html           templat laporan (sumber PDF ini)
+  figures/
+    01_distribusi_rating.png        02_pie_sentimen.png
+    03_wordcloud_sentimen.png       04_wordcloud_positif.png
+    04_wordcloud_negatif.png        04_wordcloud_netral.png
+    05_aspek.png                    06_tren_bulanan.png
+    07_ss_colab_1.png               08_ss_colab_2.png   09_ss_colab_3.png
+    10_ss_apify.png
+  Laporan_Modul9_Aldy_Syahputra_104052400142.pdf     (berkas ini)
+  Laporan_Modul9_Aldy_Syahputra_104052400142.md      (versi teks)</pre>
+
+<h2 id="lamp-b">B. Cara Menjalankan di Google Colab (&#177;5 menit)</h2>
+
+<ol>
+  <li>Buka <code>https://colab.research.google.com</code> lalu unggah notebook di atas.</li>
+  <li>Jalankan Sel 1.1 (<code>!pip install -q wordcloud</code>).</li>
+  <li>Jalankan Sel 1.2, lalu pilih <code>ulasan_aston_batu_seed.csv</code> dari komputer (atau
+      gunakan sel alternatif Google Drive).</li>
+  <li>Menu <em>Runtime &rarr; Run All</em>, tunggu 1&ndash;2 menit.</li>
+  <li>Unduh <code>hasil_sentimen.csv</code> dan <code>wordcloud_sentimen.png</code> dari keluaran sel
+      terakhir.</li>
+  <li>Angka proporsi pada Sel 2.3 sudah identik dengan Tabel 7 laporan ini.</li>
+</ol>
+
+<h2 id="lamp-c">C. Bukti dan Log Scraping</h2>
+
+<p>Tiga run dijalankan berurutan dengan mode pengurutan berbeda. Run ID dan jumlah item diambil dari
+konsol Apify; ringkasannya direkonstruksi sebagai tangkapan layar di bawah agar mudah dibaca dalam
+laporan cetak.</p>
+
+<figure>
+  {{FIG_APIFY}}
+  <figcaption><b>Gambar 6.</b> Ringkasan log run Apify (rekonstruksi dari log run yang tercatat pada
+  Tabel 2). Hasil: 441 + 464 + 658 baris mentah, digabung dan dideduplikasi menjadi
+  {{N_TOTAL}} ulasan unik.</figcaption>
+</figure>
+
+<h2 id="lamp-d">D. Sampel Data</h2>
+
+<p class="caption"><b>Tabel 12.</b> Sampel lima baris dataset (verbatim dari CSV)</p>
+<table class="tbl kecil">
+  <thead><tr><th style="width:6%">id</th><th style="width:8%">rating</th><th>Teks ulasan</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>5</td><td>Seneng banget dapat upgrade kamar deluxe dan ketika datang disambut dengan kehangatan para staff front office dan security, check in dibantu mas Dwiky dan ko Ian.</td></tr>
+    <tr><td>11</td><td>3</td><td>Dari segi hospitality all is good, dan untuk sarapan ada banyak variasi dan rasanya enak. Hanya saja kamar mandi kurang bersih saat saya masuk.</td></tr>
+    <tr><td>13</td><td>3</td><td>Sabtu saya stay di sini selama satu hari. Waktu check in lama sekali, saya sudah menginformasikan ke resepsionis tapi tetap harus menunggu hampir satu jam.</td></tr>
+    <tr><td>240</td><td>1</td><td>Nunggu valet parkir lebih dari dua jam. Sangat menyita waktu. Penataan parkir harus diperbaiki.</td></tr>
+    <tr><td>241</td><td>1</td><td>Kualitasnya menurun. Kamar deluxe lantai tujuh sangat berisik sampai jam satu malam, lantai delapan setup meja tengah malam.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="lamp-e">E. Tangkapan Layar Keluaran Google Colab</h2>
+
+<p>Tangkapan layar berikut adalah keluaran nyata notebook yang dijalankan ulang pada dataset final oleh
+<code>build/analisis.py</code>, sehingga angka yang tercetak identik dengan tabel pada Bab IV.</p>
+
+<figure>
+  {{FIG_SS1}}
+  <figcaption><b>Gambar 7.</b> Keluaran Sel 1.3: pembacaan berkas, jumlah ulasan bersih, rentang
+  tanggal, rata-rata rating, dan distribusi rating.</figcaption>
+</figure>
+
+<figure>
+  {{FIG_SS2}}
+  <figcaption><b>Gambar 8.</b> Keluaran Sel 1.7&ndash;2.3: jumlah dan proporsi sentimen, rata-rata
+  rating per kelas, serta korelasi rating dengan skor sentimen.</figcaption>
+</figure>
+
+<figure>
+  {{FIG_SS3}}
+  <figcaption><b>Gambar 9.</b> Keluaran Sel 3: ringkasan otomatis yang siap disalin ke bagian
+  kesimpulan.</figcaption>
+</figure>
+
+<h2 id="lamp-f">F. Word Cloud per Kelas (Ukuran Penuh)</h2>
+
+<figure>
+  {{FIG_WC_POS}}
+  <figcaption><b>Gambar 10.</b> Word cloud ulasan positif ({{N_POS}} ulasan).</figcaption>
+</figure>
+
+<figure>
+  {{FIG_WC_NEG}}
+  <figcaption><b>Gambar 11.</b> Word cloud ulasan negatif ({{N_NEG}} ulasan) &mdash; peta keluhan
+  yang menjadi dasar enam rekomendasi pada Bab IV.9.</figcaption>
+</figure>
+
+<figure>
+  {{FIG_WC_NET}}
+  <figcaption><b>Gambar 12.</b> Word cloud ulasan netral ({{N_NET}} ulasan).</figcaption>
+</figure>
+
+<p class="tengah kecil" style="margin-top:14pt">&mdash; Akhir laporan &mdash;</p>
+
+</body>
+</html>

@@ -1,0 +1,97 @@
+name: Build laporan Modul 9 PDF
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - laporan-ba-modul9/pdf/**
+      - laporan-ba-modul9/data/ulasan_aston_batu_seed.csv
+      - laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.md
+      - .github/workflows/build-laporan-pdf.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-laporan-pdf
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 \
+            libcairo2 libgdk-pixbuf-2.0-0 \
+            fonts-dejavu-core fonts-dejavu-extra
+
+      - name: Install Python packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --quiet \
+            "pandas>=2.0" "matplotlib>=3.8" "wordcloud>=1.9.3" "weasyprint==62.3"
+
+      - name: Report the environment
+        run: |
+          python -c "import pandas, matplotlib, wordcloud, weasyprint; \
+          print('pandas', pandas.__version__); print('matplotlib', matplotlib.__version__); \
+          print('wordcloud', wordcloud.__version__); print('weasyprint', weasyprint.__version__)"
+
+      - name: Build the report
+        run: python laporan-ba-modul9/pdf/analisis.py
+
+      - name: Report the output
+        run: |
+          ls -l laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.pdf
+          ls -l laporan-ba-modul9/figures
+          kb=$(du -k laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.pdf | cut -f1)
+          hal=$(python - <<'PY'
+          import re
+          from pathlib import Path
+          pdf = Path("laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.pdf")
+          data = pdf.read_bytes()
+          print(len(re.findall(rb"/Type\s*/Page[^s]", data)))
+          PY
+          )
+          {
+            echo "### Laporan Modul 9 siap"
+            echo ""
+            echo "- PDF: ${kb} KB, sekitar ${hal} halaman"
+            echo "- PDF dan gambar sudah di-commit kembali ke repository"
+            echo "- `laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.pdf`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: laporan-modul9-pdf
+          path: |
+            laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.pdf
+            laporan-ba-modul9/figures/*.png
+            laporan-ba-modul9/data/hasil_sentimen.csv
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Commit the PDF and figures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            laporan-ba-modul9/Laporan_Modul9_Aldy_Syahputra_104052400142.pdf \
+            laporan-ba-modul9/figures \
+            laporan-ba-modul9/data/hasil_sentimen.csv
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan yang perlu di-commit."
+          else
+            git commit -m "docs(modul9): PDF laporan + gambar hasil analisis"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
