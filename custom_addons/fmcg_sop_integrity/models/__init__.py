@@ -8,3 +8,5 @@ from . import product_supplierinfo
 from . import stock_picking
 from . import sop_playbook
 from . import sop_copilot
+from . import kaggle_seed
+from . import kaggle_extras

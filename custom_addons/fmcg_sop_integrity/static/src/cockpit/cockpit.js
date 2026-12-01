@@ -257,7 +257,9 @@ export class FmcgCockpit extends Component {
         if (d === null || d === undefined) {
             return { text: _t("new"), cls: "is-neutral" };
         }
-        const text = `${d > 0 ? "+" : ""}${String(d).replace(".", ",")}%`;
+        // a near-empty previous period makes the ratio meaningless; cap what is shown
+        const shown = Math.abs(d) > 999 ? `${d > 0 ? ">+" : "<-"}999%` : null;
+        const text = shown || `${d > 0 ? "+" : ""}${String(d).replace(".", ",")}%`;
         if (!goodWhenUp || d === 0) {
             return { text, cls: "is-neutral" };
         }

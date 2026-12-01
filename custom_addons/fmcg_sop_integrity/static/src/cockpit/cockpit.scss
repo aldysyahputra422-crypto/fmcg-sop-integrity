@@ -1,6 +1,15 @@
 // S&OP Control Cockpit — everything is scoped under .o_fmcg_cockpit.
 // Palette and radii come from the project's global constraints.
 
+// Odoo 18 sets `overflow: hidden` on `html .o_web_client > .o_action_manager > .o_action`
+// (specificity 0,3,1). That beat `.o_fmcg_cockpit { overflow: auto }` below, so the cockpit
+// could not be scrolled and anything past the viewport (bottom grid, right edge when zoomed
+// in) was unreachable. The cockpit is its own scroll container, so it must win here.
+html .o_web_client > .o_action_manager > .o_action.o_fmcg_cockpit {
+    overflow-x: auto;
+    overflow-y: auto;
+}
+
 .o_fmcg_cockpit {
     --fmcg-rail: #18181B;
     --fmcg-royal: #2563EB;
@@ -187,11 +196,12 @@
         min-width: 0;
     }
 
+    // The pill wraps under a long Rupiah value instead of spilling into the next KPI.
     .o_fmcg_kpi_value_row {
-        display: inline-flex;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        white-space: nowrap;
+        gap: 2px 8px;
     }
 
     .o_fmcg_kpi_value {
@@ -1100,6 +1110,26 @@
     }
 
     // ---- responsive ------------------------------------------------------------------
+
+    // Laptop widths: long Rupiah KPIs must fit their column (no spill into the next KPI).
+    @media (max-width: 1599.98px) {
+        .o_fmcg_kpis {
+            gap: 14px;
+        }
+
+        .o_fmcg_kpi {
+            gap: 10px;
+        }
+
+        .o_fmcg_kpi_icon {
+            width: 36px;
+            height: 36px;
+        }
+
+        .o_fmcg_kpi_value {
+            font-size: 1.08rem;
+        }
+    }
 
     @media (max-width: 1799.98px) {
         &.is-copilot-docked.is-copilot-open {

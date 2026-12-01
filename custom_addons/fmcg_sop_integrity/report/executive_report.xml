@@ -64,6 +64,7 @@
                                 <div class="kpi-label">Rupiah protected</div>
                                 <div class="kpi-delta">
                                     <t t-if="k['protected']['delta_pct'] is None">vs periode lalu: n/a</t>
+                                    <t t-elif="k['protected']['delta_pct'] &gt; 999">vs periode lalu: &gt;+999%</t>
                                     <t t-else="">vs periode lalu: <t t-out="'%+.1f' % k['protected']['delta_pct']"/>%</t>
                                 </div>
                             </td>
@@ -72,6 +73,7 @@
                                 <div class="kpi-label">Exceptions blocked</div>
                                 <div class="kpi-delta">
                                     <t t-if="k['blocked']['delta_pct'] is None">vs periode lalu: n/a</t>
+                                    <t t-elif="k['blocked']['delta_pct'] &gt; 999">vs periode lalu: &gt;+999%</t>
                                     <t t-else="">vs periode lalu: <t t-out="'%+.1f' % k['blocked']['delta_pct']"/>%</t>
                                 </div>
                             </td>

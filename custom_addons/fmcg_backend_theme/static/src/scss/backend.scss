@@ -331,7 +331,6 @@ $fmcg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
         padding: 0 16px 16px;
     }
 
-    .o_pivot_view > .o_content .o_pivot,
     .o_graph_view .o_graph_renderer,
     .o_calendar_view .o_calendar_container,
     .o_activity_view table {
@@ -339,9 +338,158 @@ $fmcg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
         overflow: hidden;
     }
 
+    // A pivot table can be wider than the screen: the card scrolls sideways
+    // instead of clipping the right-hand columns (overflow: hidden cut them off).
+    .o_pivot_view > .o_content .o_pivot {
+        @include fmcg-surface;
+        overflow: auto;
+    }
+
     .o_graph_view .o_graph_renderer,
     .o_pivot_view > .o_content .o_pivot {
         padding: 12px;
+    }
+}
+
+// =============================================================================
+// Dashboards (spreadsheet_dashboard): mesh behind, white list panel with pill
+// items, the spreadsheet canvas inside a white rounded card. The filter bar is
+// the regular control panel above (already a floating white bar).
+// Spacing only: .o_content keeps its flex row and overflow; the renderer keeps
+// height: 100% (border-box, so padding does not grow it) and its own scroll.
+// =============================================================================
+.o_web_client .o_action_manager .o_spreadsheet_dashboard_action {
+    > .o_content {
+        padding: 0 16px 16px;
+        background-color: transparent;
+    }
+
+    // Expanded dashboard list (and the collapsed strip)
+    .o_spreadsheet_dashboard_search_panel,
+    .o_search_panel_sidebar {
+        margin-right: 12px;
+        @include fmcg-surface;
+        // Bootstrap's .border-end (!important) would draw a darker right edge.
+        border-right: 1px solid $fmcg-line !important;
+    }
+
+    .o_spreadsheet_dashboard_search_panel {
+        .o_search_panel_section_header {
+            color: $fmcg-ink-3;
+            letter-spacing: 0.04em;
+        }
+
+        .o_search_panel_category_value {
+            margin: 2px 0;
+            border-radius: 999px;
+            color: $fmcg-ink-2;
+            background-color: transparent;
+            transition: background-color 160ms $fmcg-ease;
+
+            &:hover:not(.active) {
+                background-color: $fmcg-alabaster;
+            }
+
+            &.active {
+                background-color: $fmcg-royal-soft;
+                color: $fmcg-ink;
+                font-weight: 600;
+            }
+        }
+    }
+
+    // Canvas area: white rounded card; the grid sits inset so its square
+    // corners never poke out of the rounded card.
+    > .o_content > .o_renderer {
+        padding: 10px;
+        @include fmcg-surface;
+    }
+
+    .o_control_panel .o_filter_value_container .o_input {
+        border-radius: 8px;
+    }
+}
+
+// =============================================================================
+// Discuss: mesh behind the app, sidebar and thread area as white rounded
+// panels, pill channel items, rounded composer. Message bubbles and text
+// colours are left to Odoo (readability). Only spacing/colours/radii:
+// .o-mail-Discuss keeps its flex row (h-100, border-box, so padding does not
+// grow it); the sidebar and content keep their own overflow-auto scrolling.
+// =============================================================================
+.o_web_client .o_action_manager .o-mail-Discuss:not(.flex-column) {
+    --mail-Discuss-coreBgColor: #FFFFFF;
+
+    padding: 12px 16px 16px;
+    background-color: transparent;
+
+    > .o-mail-DiscussSidebar {
+        margin-right: 12px;
+        padding-bottom: 8px;
+        @include fmcg-surface;
+        border-right: 1px solid $fmcg-line !important;
+
+        .o-mail-DiscussSidebar-top {
+            border-top-left-radius: $fmcg-radius;
+            border-top-right-radius: $fmcg-radius;
+        }
+    }
+
+    > .o-mail-Discuss-content {
+        @include fmcg-surface;
+
+        > .o-mail-Discuss-header {
+            border-bottom-color: $fmcg-line !important;
+            box-shadow: none;
+        }
+    }
+}
+
+// Sidebar items (mailboxes, channels, chats, sub-channels) as pills.
+.o_web_client .o-mail-DiscussSidebar {
+    .o-mail-DiscussSidebar-item:not(.rounded-bottom-0) {
+        border-radius: 999px !important;
+    }
+
+    .o-mail-DiscussSidebar-item {
+        &:hover:not(.o-active) {
+            --mail-DiscussSidebar-itemActiveBgColor: #{$fmcg-alabaster};
+            --mail-DiscussSidebar-itemActiveOutlineColor: transparent;
+        }
+
+        &.o-active {
+            --mail-DiscussSidebar-itemActiveBgColor: #{$fmcg-royal-soft};
+            --mail-DiscussSidebar-itemActiveOutlineColor: rgba(37, 99, 235, 0.18);
+
+            color: $fmcg-ink !important;
+
+            .o-mail-DiscussSidebarChannel-itemName {
+                color: $fmcg-ink !important;
+                font-weight: 600;
+                filter: none;
+            }
+        }
+    }
+
+    .o-mail-DiscussSidebarCategory-toggler {
+        border-radius: 999px;
+    }
+
+    .o-mail-DiscussSidebarQuickSearchInput {
+        border-radius: $fmcg-radius-ctl !important;
+    }
+}
+
+// Composer: 12px radius, subtle border (Discuss only; chatter keeps Odoo's).
+.o_web_client .o-mail-Discuss .o-mail-Composer {
+    .o-mail-Composer-coreMain > .o-mail-Composer-bg {
+        border-color: $fmcg-line-strong !important;
+        border-radius: 12px !important;
+        box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04) !important;
+    }
+
+    .o-mail-Composer-inputStyle {
+        border-radius: 12px !important;
     }
 }
 
