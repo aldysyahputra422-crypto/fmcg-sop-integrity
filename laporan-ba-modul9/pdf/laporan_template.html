@@ -258,8 +258,9 @@ word cloud negatif sehingga dapat dieksekusi manajemen tanpa analisis lanjutan.<
 <div class="box">
   <span class="judul">Sifat data dan keterbatasan yang dinyatakan terbuka</span>
   <p>Dataset terdiri atas {{N_TOTAL}} ulasan unik hasil penggabungan tiga run scraping
-  (441 + 464 + 658 baris mentah) yang dideduplikasi; {{N_DROP}} baris terbuang pada proses
-  pembersihan. Metodologi scraping, kolom dataset, kamus leksikon, dan seluruh parameter
+  (441 + 464 + 658 baris mentah) yang dideduplikasi berdasarkan <code>reviewId</code>;
+  {{N_DROP}} baris gugur saat validasi teks dan rating.
+  Metodologi scraping, kolom dataset, kamus leksikon, dan seluruh parameter
   divisualisasikan apa adanya di Bab III agar penelitian dapat diulang.</p>
 </div>
 
@@ -584,7 +585,8 @@ analisis tetap memiliki kasus negatif yang cukup untuk dibahas.</p>
 
 <ul>
   <li>Jumlah ulasan bersih: <strong>{{N_TOTAL}} ulasan</strong> setelah pembuangan ulasan kosong,
-      duplikat, dan rating di luar 1&ndash;5 ({{N_DROP}} baris terbuang dari {{N_RAW}}).</li>
+      duplikat, dan rating di luar 1&ndash;5 ({{N_DROP}} baris gugur dari {{N_RAW}} baris
+      mentah).</li>
   <li>Rentang tanggal: <strong>{{TGL_MIN}} s.d. {{TGL_MAX}}</strong> ({{N_BULAN}} bulan, mencakup
       musim liburan sekolah, Natal&ndash;Tahun Baru, dan akhir pekan panjang).</li>
   <li>Rata-rata rating dataset: <strong>{{MEAN_RATING}}</strong> &mdash; mendekati 4,8 populasi;

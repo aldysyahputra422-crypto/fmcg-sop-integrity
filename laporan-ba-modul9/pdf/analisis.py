@@ -486,7 +486,9 @@ def main() -> int:
 
     df = df_awal.dropna(subset=[KOLOM_TEKS]).copy()
     df = df[df[KOLOM_TEKS].astype(str).str.strip() != ""]
-    df = df.drop_duplicates(subset=[KOLOM_TEKS]).reset_index(drop=True)
+    # Deduplikasi pada ID ulasan (reviewId), sesuai metodologi Bab III laporan.
+    kunci_dedup = "id" if "id" in df.columns else KOLOM_TEKS
+    df = df.drop_duplicates(subset=[kunci_dedup]).reset_index(drop=True)
     df["rating"] = pd.to_numeric(df["rating"], errors="coerce")
     df = df.dropna(subset=["rating"])
     df["rating"] = df["rating"].astype(int)
@@ -674,7 +676,10 @@ def main() -> int:
                     html.escape(TEMUAN_ASPEK.get(str(r["aspek"]), ""))]
                    for i, (_, r) in enumerate(tabel_aspek.iterrows())]
 
-    sampel = df.sample(min(20, len(df)), random_state=42).reset_index(drop=True)
+    # Validasi manual memakai ulasan dengan teks berbeda agar tabel mudah dibaca.
+    sampel_unik = df.drop_duplicates(subset=[KOLOM_TEKS])
+    sampel = sampel_unik.sample(min(20, len(sampel_unik)),
+                                random_state=42).reset_index(drop=True)
     baris_validasi = [[str(i + 1), str(r["rating"]), str(int(r["skor"])),
                        str(r["sentimen"]), html.escape(potong(r[KOLOM_TEKS], 150))]
                       for i, r in sampel.iterrows()]
