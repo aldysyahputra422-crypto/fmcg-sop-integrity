@@ -659,11 +659,12 @@ menyebar ke positif dan netral karena isinya sering berbentuk &ldquo;pujian diik
 minor&rdquo;; skor leksikon yang menjumlahkan polaritas dapat berakhir nol atau positif tipis. Kasus
 semacam ini dibahas lagi pada validasi manual (4.8).</p>
 
-<p>Ulasan negatif didominasi tiga pola: (a) housekeeping &mdash; &ldquo;tidak dibersihkan, sabun tidak
-diisi&rdquo;; (b) kebisingan &mdash; &ldquo;musik kencang dari kafe masuk ke kamar&rdquo;;
-(c) parkir &mdash; &ldquo;menunggu valet parkir lebih dari dua jam&rdquo;. Ulasan netral didominasi
-catatan faktual (&ldquo;Kamar 508, lantai lima&rdquo;, &ldquo;acara kantor berjalan sesuai
-jadwal&rdquo;) &mdash; benar-benar netral, bukan salah klasifikasi.</p>
+<p>Isi kelas negatif terbaca dari kata dominannya: <strong>{{KATA_NEG}}</strong> &mdash; seluruhnya
+berkaitan dengan kebersihan kamar, kondisi fasilitas yang dinilai sudah menua (koridor, kamar
+mandi), dan lamanya proses check-in. Kelas netral didominasi kata <strong>{{KATA_NET}}</strong>,
+yaitu laporan pengalaman yang bersifat faktual (&ldquo;kamar&rdquo;, &ldquo;lantai&rdquo;,
+&ldquo;sarapan&rdquo;) tanpa muatan emosi kuat &mdash; benar-benar netral, bukan salah
+klasifikasi.</p>
 
 <h2 id="bab-iv-5">4.5 Word Cloud per Sentimen</h2>
 
@@ -679,8 +680,8 @@ jadwal&rdquo;) &mdash; benar-benar netral, bukan salah klasifikasi.</p>
 token berukuran sedang, khas diferensiasi layanan personal yang sulit ditiru kompetitor.</p>
 
 <p><strong>Negatif (merah)</strong> &mdash; kata terbesar:
-<strong>{{KATA_NEG}}</strong>. Peta keluhan sangat jelas dan operasional: kecepatan check-in, insulasi
-suara kamar sisi kafe, manajemen valet/acara, dan konsistensi housekeeping.</p>
+<strong>{{KATA_NEG}}</strong>. Peta keluhan sangat jelas dan operasional: kecepatan check-in,
+peremajaan fasilitas (koridor dan kamar mandi), serta konsistensi housekeeping.</p>
 
 <p><strong>Netral (biru)</strong> &mdash; kata terbesar:
 <strong>{{KATA_NET}}</strong>. Didominasi kata benda faktual, bukan kata sifat &mdash; konfirmasi
@@ -742,9 +743,9 @@ kamus berikutnya.</p>
   <li><strong>Percepat check-in pada jam puncak</strong> &mdash; tambah konter dan staf paruh waktu
       akhir pekan serta libur panjang; target waktu proses di bawah 15 menit. Menyasar kata
       <code>lama</code>, <code>check</code>, <code>antre</code>.</li>
-  <li><strong>Atasi kebisingan sisi kafe</strong> &mdash; audit insulasi lantai 7&ndash;8, batasi
-      <em>live music</em> setelah pukul 22.00, sediakan kamar <em>quiet zone</em>. Menyasar kata
-      <code>berisik</code>, <code>musik</code>, <code>cafe</code>.</li>
+  <li><strong>Peremajaan fasilitas yang paling sering disebut</strong> &mdash; koridor dan kamar mandi
+      lantai atas, pengecatan ulang, serta penggantian perlengkapan yang sudah usang. Menyasar kata
+      <code>terlihat</code>, <code>lama</code>, <code>koridor</code>.</li>
   <li><strong>Reformasi valet dan parkir</strong> &mdash; tambah personel valet pada akhir pekan,
       papan estimasi waktu tunggu, dan skema parkir mandiri. Menyasar kata <code>parkir</code>,
       <code>valet</code>, <code>menunggu</code>.</li>
@@ -774,8 +775,8 @@ kamus berikutnya.</p>
       {{P_POS}}%, netral {{P_NET}}%, dan negatif {{P_NEG}}%, konsisten dengan rating bintang
       (r = {{KORELASI}}).</li>
   <li>Word cloud menunjukkan kekuatan properti (sarapan, kebersihan, keramahan staf bernama, lokasi,
-      <em>view</em>) dan empat kantong keluhan operasional (check-in, kebisingan, parkir/valet,
-      housekeeping).</li>
+      <em>view</em>) dan tiga kantong keluhan operasional (check-in lama, kondisi fasilitas yang
+      menua, konsistensi housekeeping).</li>
   <li>Enam rekomendasi pada Bab IV.9 langsung tertuju pada kata dominan pada cloud merah sehingga
       dapat dieksekusi manajemen tanpa analisis tambahan.</li>
 </ol>

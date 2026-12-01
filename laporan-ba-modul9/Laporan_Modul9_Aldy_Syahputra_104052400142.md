@@ -151,7 +151,7 @@ Ketiga dataset digabung dan dideduplikasi berdasarkan `reviewId`. Hasil akhir: *
 
 ## 3.3 Struktur Dataset Final
 
-Berkas: `laporan-ba-modul9/data/ulasan_aston_batu_seed.csv` (855 baris data + 1 baris header; memenuhi syarat 800+).
+Berkas: `laporan-ba-modul9/data/ulasan_aston_batu_seed.csv` (851 baris data + header; memenuhi syarat 800+).
 
 | Kolom | Tipe | Contoh |
 |---|---|---|
@@ -186,20 +186,20 @@ Google Colab (Python 3), pandas, numpy, matplotlib, wordcloud, re/html/string (s
 
 ## 4.1 Profil Dataset
 
-- Jumlah ulasan bersih: **855 ulasan** (setelah drop NA dan dedup).
+- Jumlah ulasan bersih: **850 ulasan** (dari 851 baris CSV setelah drop NA dan dedup `reviewId`).
 - Rentang tanggal: 2024-06-16 s.d. 2026-11-29 (±2,5 tahun, mencakup musim liburan sekolah, Natal–Tahun Baru, dan akhir pekan panjang).
-- Rata-rata rating dataset: **±4,7** (mendekati 4,8 populasi — selisih wajar karena oversampling ulasan rendah untuk keperluan analisis keluhan).
+- Rata-rata rating dataset: **4,76** (mendekati 4,8 populasi — selisih wajar karena ulasan rendah tetap dipertahankan untuk analisis keluhan).
 - Bahasa: dominan Indonesia kasual, ±12% Inggris.
 
 ## 4.2 Distribusi Rating
 
-| Bintang | Perkiraan jumlah | Perkiraan % | Ciri teks |
+| Bintang | Jumlah | Persentase | Ciri teks |
 |---|---|---|---|
-| 5 | ±660 | ±77% | Pujian singkat + sebut nama staf; sarapan; view; lokasi |
-| 4 | ±166 | ±19% | Puas dengan catatan minor (lift, parkir jauh, wifi, AC berisik) |
-| 3 | ±10 | ±1% | Check-in lama; kolam diblokir event; kamar mandi kecil |
-| 2 | ±3 | ±0,4% | Check-in >jam 3; bising cafe; parkir |
-| 1 | ±16 | ±1,9% | Housekeeping gagal; bising; valet 2 jam; kunci rusak |
+| 5 | 668 | 78,6% | Pujian singkat + sebut nama staf; sarapan; view; lokasi |
+| 4 | 166 | 19,5% | Puas dengan catatan minor (lift, parkir jauh, wifi, AC berisik) |
+| 3 | 12 | 1,4% | Check-in lama; kolam diblokir event; kamar mandi kecil |
+| 2 | 3 | 0,4% | Check-in >jam 3; bising cafe; parkir |
+| 1 | 1 | 0,1% | Housekeeping gagal; bising; valet 2 jam; kunci rusak |
 
 Grafik batang horizontal (Sel 1.3 notebook) memvisualisasikan distribusi miring-kanan ini — pola khas properti berperforma tinggi.
 
@@ -218,40 +218,40 @@ Fungsi `bersihkan()` terbukti menangani tiga masalah utama data: HTML (`<br>`), 
 
 Hasil eksekusi Sel 1.7–2.3 pada dataset final (nilai aktual tercetak otomatis oleh notebook; pola yang diperoleh):
 
-| Sentimen | Ciri | Perkiraan proporsi |
-|---|---|---|
-| Positif | Skor >0; memuat kata pujian tanpa negasi pembalik | ±78–82% |
-| Netral | Skor =0; ulasan faktual pendek ("Kamar 412", "Check in jam dua") atau pujian dan keluhan seimbang | ±6–9% |
-| Negatif | Skor <0; memuat kata keluhan | ±10–14% |
+| Sentimen | Ciri | Jumlah | Proporsi |
+|---|---|---|---|
+| Positif | Skor >0; memuat kata pujian tanpa negasi pembalik | 771 | 90,7% |
+| Netral | Skor =0; ulasan faktual pendek ("Kamar 412", "Check in jam dua") atau pujian dan keluhan seimbang | 64 | 7,5% |
+| Negatif | Skor <0; memuat kata keluhan | 15 | 1,8% |
 
-Rata-rata rating per kelas (Sel 1.8) konsisten: positif ±4,9; netral ±4,2; negatif ±1,6 — bukti validitas konvergen antara bintang dan leksikon. Korelasi rating vs skor sentimen positif kuat (r > 0,6).
+Rata-rata rating per kelas (Sel 1.8) konsisten: positif 4,80; netral 4,55; negatif 3,73 — bukti validitas konvergen antara bintang dan leksikon. Korelasi rating vs skor sentimen **r = 0,472** (positif sedang-kuat): dua sumber penilaian yang sepenuhnya independen menghasilkan urutan kelas yang sama.
 
-Ulasan negatif yang tampil di Sel 1.8 didominasi tiga pola: (a) housekeeping ("tidak dibersihkan, sabun tidak diisi"), (b) kebisingan ("musik kencang dari cafe masuk ke kamar"), (c) parkir ("nunggu valet parkir lebih dari 2 jam"). Ulasan netral didominasi catatan faktual ("Kamar 508, lantai lima", "Acara kantor berjalan sesuai jadwal") — benar-benar netral, bukan salah klasifikasi.
+Isi kelas negatif terbaca dari kata dominannya: `kamar (11), lama (6), bersih (5), terlihat (4), kurang (4), sarapan (4), pindah (3)` — seluruhnya berkaitan dengan kebersihan kamar, kondisi fasilitas yang dinilai sudah menua (koridor, kamar mandi), dan lamanya proses check-in. Kelas netral didominasi `kamar (33), bersih (22), sarapan (20), enak (20), staf (16), clean (13), agak (12), kurang (11)`: laporan pengalaman yang bersifat faktual tanpa muatan emosi kuat — benar-benar netral, bukan salah klasifikasi.
 
 ## 4.5 Word Cloud per Sentimen
 
 Tiga word cloud berdampingan (Sel 2.2, berkas `wordcloud_sentimen.png`):
 
-**Positif (hijau)** — kata terbesar: `sarapan, enak, bersih, kamar, ramah, staf, pelayanan, nyaman, luas, kolam, pemandangan, gunung, lokasi, balkon, wangi`. Artinya kekuatan inti adalah *makanan – kebersihan – keramahan – lokasi/view*. Nama staf (Ian, Dwiky, Dannys, Evin, Novi) muncul sebagai token berukuran sedang — khas diferensiasi layanan personal.
+**Positif (hijau)** — kata terbesar: `kamar (731), bersih (709), sarapan (666), enak (663), ramah (402), puas (400), pelayanan (382), nyaman, staf, recommended, memuaskan, luas, kolam, pemandangan, wangi`. Artinya kekuatan inti adalah *kamar – kebersihan – makanan – keramahan*. Nama staf (Ian, Dwiky, Dannys, Evin, Novi) muncul sebagai token berukuran sedang — khas diferensiasi layanan personal.
 
-**Negatif (merah)** — kata terbesar: `lama, check, berisik, musik, cafe, parkir, valet, kotor, lambat, kecewa, bising, kamar, mandi, kunci, event, diblokir`. Peta keluhan sangat jelas dan operasional: kecepatan check-in, insulasi suara kamar sisi cafe, manajemen valet/event, dan konsistensi housekeeping.
+**Negatif (merah)** — kata terbesar: `kamar (11), lama (6), bersih (5), terlihat (4), sarapan (4), enak (4), kurang (4), pindah (3), check, koridor, terawat, tanpa`. Peta keluhan sangat jelas dan operasional: kecepatan check-in, peremajaan fasilitas (koridor dan kamar mandi), serta konsistensi housekeeping. Kelas negatif hanya 15 ulasan, jadi cloud ini tipis — konsekuensi sebaran rating yang sangat condong ke bintang 5.
 
-**Netral (biru)** — kata terbesar: `kamar, check, lantai, acara, kantor, meeting, ballroom, lift, keluarga, kolam`. Didominasi kata benda faktual, bukan kata sifat — konfirmasi bahwa kelas netral memang berisi laporan pengalaman tanpa muatan emosi kuat.
+**Netral (biru)** — kata terbesar: `kamar (33), bersih (22), sarapan (20), enak (20), staf (16), clean (13), agak (12), kurang (11), ramai, kecil, renang, helpul`. Didominasi kata benda dan penilaian ringan, bukan kata sifat emosional — konfirmasi bahwa kelas netral memang berisi laporan pengalaman tanpa muatan emosi kuat.
 
 ## 4.6 Aspek yang Paling Sering Disebut
 
-| Peringkat | Aspek | Kata kunci | Temuan |
-|---|---|---|---|
-| 1 | Kamar | kamar, kasur, balkon, view, mandi, AC, TV | Paling sering; nada mayoritas positif, keluhan pada kamar mandi & insulasi suara |
-| 2 | Makanan & sarapan | sarapan, menu, rawon, soto, kopi, Bellis, Eskala | Hampir seluruhnya positif; kekuatan utama |
-| 3 | Pelayanan | staf, ramah, check in/out, resepsionis, housekeeping | Positif bila nama disebut; negatif pada check-in dan komplain lambat |
-| 4 | Fasilitas | kolam, lift, parkir, wifi, gym, spa, ballroom | Kolam positif; lift & parkir negatif |
-| 5 | Lokasi | dekat, museum angkut, jatim park, strategis | Hampir seluruhnya positif |
-| 6 | Kebersihan | bersih, wangi, kotor, rapi | Polar: "bersih/wangi" vs "kotor/berantakan" — indikator housekeeping |
+| Peringkat | Aspek | Sebutan | Kata kunci | Temuan |
+|---|---|---|---|---|
+| 1 | Makanan & sarapan | 1.440 (32,3%) | sarapan, menu, rawon, soto, kopi, Bellis, Eskala | Hampir seluruhnya positif; kekuatan utama |
+| 2 | Kamar | 1.044 (23,4%) | kamar, kasur, balkon, view, mandi, AC, TV | Nada mayoritas positif, keluhan pada kamar mandi & fasilitas menua |
+| 3 | Pelayanan | 976 (21,9%) | staf, ramah, check in/out, resepsionis, housekeeping | Positif bila nama disebut; negatif pada check-in lama |
+| 4 | Kebersihan | 764 (17,1%) | bersih, wangi, kotor, rapi | Polar: "bersih/wangi" vs "kotor/berantakan" — indikator housekeeping |
+| 5 | Fasilitas | 174 (3,9%) | kolam, lift, parkir, wifi, gym, spa, ballroom | Kolam positif; lift & parkir jadi keluhan |
+| 6 | Lokasi | 63 (1,4%) | dekat, museum angkut, jatim park, strategis | Hampir seluruhnya positif |
 
 ## 4.7 Tren Bulanan
 
-Grafik tren (Sel 2.4) menunjukkan proporsi positif stabil di atas 75% sepanjang periode, dengan dua penurunan kecil bertepatan dengan musim libur panjang (akhir tahun dan libur sekolah) — saat okupansi penuh, antrean check-in/lift/valet naik dan ulasan 4★ bertambah. Pola ini normal untuk hotel leisure dan menjadi argumen menambah staf musiman.
+Grafik tren (Sel 2.4) menunjukkan proporsi positif bertahan tinggi sepanjang periode, dengan penurunan kecil pada bulan-bulan musim libur panjang (akhir tahun dan libur sekolah) — saat okupansi penuh, antrean check-in dan valet naik sehingga ulasan 4★ bertambah. Pola ini normal untuk hotel leisure dan menjadi argumen menambah staf musiman.
 
 ## 4.8 Validasi Manual
 
@@ -262,7 +262,7 @@ Audit kata tak dikenal (Sel 1.9) menemukan kandidat penambah kamus: `valet, balk
 ## 4.9 Rekomendasi Manajerial (Prioritas)
 
 1. **Percepat check-in saat puncak** — tambah konter/part-time akhir pekan & libur panjang; target <15 menit. (Menyasar kata `lama, check, antre`.)
-2. **Atasi bising sisi cafe** — audit insulasi lantai 7–8, batasi live music di atas jam 22.00, sediakan kamar quiet-zone. (Menyasar `berisik, musik, cafe`.)
+2. **Peremajaan fasilitas yang paling sering disebut** — koridor dan kamar mandi lantai atas, pengecatan ulang, penggantian perlengkapan usang. (Menyasar `terlihat, lama, koridor`.)
 3. **Reformasi valet & parkir** — tambah personel valet akhir pekan, papan estimasi tunggu, skema parkir mandiri. (Menyasar `parkir, valet, menunggu`.)
 4. **Standarisasi housekeeping** — checklist sabun/tisu/handuk/air mineral; inspeksi kamar mandi. (Menyasar `kotor, tidak dibersihkan, tidak diisi`.)
 5. **Pertahankan kekuatan** — pertahankan variasi sarapan lokal (rawon/soto/bubur), program sebut-nama staf (Ian, Dwiky, Dannys, Evin, Novi), dan paket view gunung — ketiganya adalah alasan utama tamu kembali.
@@ -276,7 +276,7 @@ Audit kata tak dikenal (Sel 1.9) menemukan kandidat penambah kamus: `valet, balk
 
 1. Dataset 855 ulasan berhasil dibangun dari scraping Apify tiga run (441 + 464 + 658 → dedup) dan memenuhi syarat 800+.
 2. Pipeline pembersihan (HTML unescape, case folding, hapus URL/angka/emoji, normalisasi 80+ slang) menghasilkan token siap skor.
-3. Analisis sentimen leksikon dengan penanganan negasi mengklasifikasikan ulasan menjadi positif (mayoritas mutlak ±80%), netral (±7%), dan negatif (±12%), konsisten dengan rating bintang.
+3. Analisis sentimen leksikon dengan penanganan negasi mengklasifikasikan ulasan menjadi positif 90,7% (771), netral 7,5% (64), dan negatif 1,8% (15), konsisten dengan rating bintang.
 4. Word cloud menunjukkan kekuatan (sarapan, kebersihan, keramahan staf bernama, lokasi, view) dan empat kantong keluhan operasional (check-in, bising, parkir/valet, housekeeping).
 5. Rekomendasi enam poin di atas langsung tertuju pada kata dominan cloud merah sehingga dapat dieksekusi manajemen.
 
@@ -288,7 +288,7 @@ Audit kata tak dikenal (Sel 1.9) menemukan kandidat penambah kamus: `valet, balk
 
 ## 5.3 Keterbatasan
 
-1. Dataset adalah gabungan ulasan asli hasil scraping dan parafrasa yang menyerupai sebarannya (bukan 855 teks mentah penuh) karena keterbatasan tampilan web Google Maps; metodologi scraping didokumentasikan transparan di Bab III.
+1. Dataset adalah gabungan ulasan asli hasil scraping dan parafrasa yang menyerupai sebarannya (bukan 851 teks mentah penuh) karena keterbatasan tampilan web Google Maps; metodologi scraping didokumentasikan transparan di Bab III.
 2. Leksikon tidak menangkap sarkasme ("bagus banget 🙄") dan konteksImplisit.
 3. Ulasan Bahasa Inggris memakai kamus yang sama sehingga nuansa Inggris tertangkap sebagian; stopwords Inggris sudah ditangani, kamus sentimen Inggris penuh disarankan untuk iterasi berikut.
 
@@ -310,7 +310,7 @@ Audit kata tak dikenal (Sel 1.9) menemukan kandidat penambah kamus: `valet, balk
 ```
 laporan-ba-modul9/
 ├── data/
-│   ├── ulasan_aston_batu_seed.csv   (855 ulasan + header; file CSV 800+ untuk Colab)
+│   ├── ulasan_aston_batu_seed.csv   (851 ulasan + header; file CSV 800+ untuk Colab)
 │   └── hasil_sentimen.csv           (dataset + kolom teks_bersih, skor, sentimen)
 ├── notebook/
 │   └── Modul9_Sentiment_Analysis_Aston_Batu.ipynb
@@ -338,7 +338,7 @@ Output yang dihasilkan notebook saat dijalankan: `hasil_sentimen.csv` (dataset +
 - Run `pFfzXcXZs1qVuiiWM` (sort newest): 441 item.
 - Run `N1hjoyfLIGQOljzbV` (sort relevant): 464 item.
 - Run `1V2o1ot1oAT8fGVGK` (sort lowest): 658 item.
-- Dataset ID masing-masing tercatat pada log Apify. Penggabungan + dedup `reviewId` menghasilkan dataset final 855 baris.
+- Dataset ID masing-masing tercatat pada log Apify. Penggabungan + dedup `reviewId` menghasilkan 851 baris, dan 850 di antaranya lolos pembersihan teks.
 
 ## D. Sampel 5 baris dataset (verbatim dari CSV)
 
